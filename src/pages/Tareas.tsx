@@ -10,7 +10,7 @@
 // la hoja que sube desde abajo (HojaCrearMovil) en lugar de la caja de la web.
 // La pantalla guarda "qué se ve" (filtro, búsqueda, qué tarjeta está abierta...);
 // lo que se habla con el servidor está en pantallas/tareas/guardar.ts.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import AvisoFlotante, { type DatosAviso } from '../componentes/base/AvisoFlotante';
 import CabeceraTareas from '../pantallas/tareas/CabeceraTareas';
@@ -27,6 +27,8 @@ import { normalizar, type Prioridad } from '../pantallas/tareas/frase';
 import { minutosDe } from '../pantallas/tareas/pulso';
 import { esFechaValida, hoyISO } from '../utils/dias';
 import { textoPedidoValido } from '../pantallas/calendario/calendario';
+import { useAjustesRitmo } from '../pantallas/ritmo/useAjustesRitmo';
+import { duracionNueva, tiemposDeVerdad } from '../pantallas/ritmo/ritmo';
 
 type Filtro = 'hoy' | 'proximo' | 'todas' | 'hechas';
 
@@ -50,6 +52,15 @@ const minutosAhora = () => {
 
 function Tareas() {
   const { tareas: todasLasTareas, categorias, cargadas, error, alCambiar, cambiarLocal } = useTareas();
+  // «Usar mis tiempos de verdad» (Mi ritmo, paso 9.8): una tarea nueva sin duración se crea con lo que sueles tardar
+  // en su categoría (si ya hay 3 tareas tachadas con su tiempo real); si no, o con el interruptor apagado, 30 min
+  const { tiempos: usarTiempos } = useAjustesRitmo();
+  const usarMisTiempos = usarTiempos.activo;
+  const tiempos = useMemo(() => tiemposDeVerdad(todasLasTareas), [todasLasTareas]);
+  const duracionBase = useCallback(
+    (nombres: string[]) => (usarMisTiempos ? (duracionNueva(tiempos, nombres, categorias) ?? 30) : 30),
+    [usarMisTiempos, tiempos, categorias],
+  );
   // "Papelera" (paso 6.6): al borrar, la tarea se esconde AL MOMENTO, pero el servidor no la borra
   // hasta pasados 5 s. Si pulsas Deshacer, nunca llega a borrarse: vuelve con todo (id, historial, subtareas).
   // Se esconde filtrando por id (no quitándola de la lista): así, aunque la lista se recargue
@@ -354,6 +365,7 @@ function Tareas() {
               horaPedida={horaPedida}
               fechaPedida={fechaPedida}
               textoPedido={textoPedido}
+              duracionBase={duracionBase}
               alGuardar={alGuardarCaja}
               alError={avisarError}
               alCancelarEdicion={() => setEditandoId(null)}
@@ -519,6 +531,7 @@ function Tareas() {
           horaPedida={horaPedida}
           fechaPedida={fechaPedida}
           textoPedido={textoPedido}
+          duracionBase={duracionBase}
         />
       )}
 

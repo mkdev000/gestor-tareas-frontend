@@ -28,7 +28,7 @@ interface Opcion {
 }
 
 // Lo que vale cada opción ahora mismo (lo elegido gana a lo escrito; si no hay nada, lo de siempre)
-function opcionesDeLaNota(op: OpcionesFrase, crudo: FraseLeida, fin: FraseLeida, hayBorrador: boolean, hoy: string): Opcion[] {
+function opcionesDeLaNota(op: OpcionesFrase, crudo: FraseLeida, fin: FraseLeida, hayBorrador: boolean, hoy: string, durSueles: boolean): Opcion[] {
   const fecha = op.fecha || fin.fecha || hoy;
   const ficha = deTextoISO(fecha);
   const aviso = avisoActual(op, fin);
@@ -57,7 +57,7 @@ function opcionesDeLaNota(op: OpcionesFrase, crudo: FraseLeida, fin: FraseLeida,
     {
       clave: 'dura',
       nombre: 'Dura',
-      valor: textoDuracion(duracion),
+      valor: textoDuracion(duracion) + (durSueles ? ' · lo que sueles' : ''),
       puesta: !!(op.duracion || crudo.duracion),
       dibujo: (
         <span className="nota-dib nota-dib-vacio">
@@ -106,10 +106,11 @@ interface Props {
   hoy: string;
   seccion: Seccion | null; // el panel abierto
   alAbrir: (s: Seccion) => void;
+  durSueles?: boolean; // la duración es la que sueles tardar («Usar mis tiempos de verdad», Mi ritmo)
 }
 
-function OpcionesNota({ op, crudo, fin, hayBorrador, hoy, seccion, alAbrir }: Props) {
-  const opciones = opcionesDeLaNota(op, crudo, fin, hayBorrador, hoy);
+function OpcionesNota({ op, crudo, fin, hayBorrador, hoy, seccion, alAbrir, durSueles = false }: Props) {
+  const opciones = opcionesDeLaNota(op, crudo, fin, hayBorrador, hoy, durSueles);
   return (
     <div role="group" aria-label="Opciones de la tarea" className="nota-opciones">
       {opciones.map((o, i) => {

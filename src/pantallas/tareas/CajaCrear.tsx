@@ -44,6 +44,7 @@ interface Props {
   horaPedida?: string; // a qué hora empieza ('15:00', desde un renglón libre de Mi día; '' = sin hora)
   fechaPedida?: string; // en qué día ('2026-10-14', desde «+ Añadir tarea este día» del Calendario; '' = el de siempre)
   textoPedido?: string; // lo que ya viene escrito ('Ir al gimnasio', desde una idea del Calendario sin tareas)
+  duracionBase?: (categorias: string[]) => number; // la duración de una tarea nueva sin duración (30 min, o lo que sueles tardar)
   alGuardar: (resultado: ResultadoCaja) => void;
   alError: (mensaje: string) => void;
   alCancelarEdicion: () => void;
@@ -118,6 +119,7 @@ function CajaCrear({
   horaPedida = '',
   fechaPedida = '',
   textoPedido = '',
+  duracionBase = () => 30,
   alGuardar,
   alError,
   alCancelarEdicion,
@@ -183,7 +185,11 @@ function CajaCrear({
   const crudo = leerFrase(borrador, hoy);
   // Lo escrito en la frase gana a lo que venía cargado (al editar, los datos de la tarea); lo cambiado en las opciones, también
   const opVale = quitarLoCargado(op, inicial.op, crudo);
-  const fin = aplicarOpciones(crudo, opVale, hoy);
+  const leida = aplicarOpciones(crudo, opVale, hoy);
+  // Sin duración escrita ni elegida: la de siempre (30 min) o, con «Usar mis tiempos de verdad», lo que sueles tardar (al editar, la de la tarea)
+  const base = editando || leida.duracion ? null : duracionBase(leida.categorias);
+  const fin = base === null ? leida : { ...leida, duracion: base };
+  const durSueles = base !== null && base !== 30;
   const horaFin = fin.inicio !== null ? horaConCeros(fin.inicio) : '';
   const prioridadActual = opVale.prioridad || crudo.prioridad || 'media';
   const hayOpciones = !!(
@@ -259,7 +265,7 @@ function CajaCrear({
     try {
       for (const linea of lineas) {
         const p = leerFrase(linea, hoy);
-        if (p.titulo) ids.push(await crearTarea(p, hoy, categorias));
+        if (p.titulo) ids.push(await crearTarea(p.duracion ? p : { ...p, duracion: duracionBase(p.categorias) }, hoy, categorias));
       }
     } catch (error) {
       alError(error instanceof Error ? error.message : 'No se pudieron crear todas las tareas');
@@ -445,7 +451,9 @@ function CajaCrear({
       </section>
 
       {/* Las 6 opciones con su dibujo y, debajo, el panel de la que esté abierta */}
-      {opcionesAbiertas && <OpcionesNota op={op} crudo={crudo} fin={fin} hayBorrador={hayBorrador} hoy={hoy} seccion={seccion} alAbrir={abrir} />}
+      {opcionesAbiertas && (
+        <OpcionesNota op={op} crudo={crudo} fin={fin} hayBorrador={hayBorrador} hoy={hoy} seccion={seccion} alAbrir={abrir} durSueles={durSueles} />
+      )}
       {opcionesAbiertas && seccion === 'cuando' && <PanelCuando {...propsPanel} ahora={minutosAhora()} tareasDelDia={tareasDelDia} />}
       {opcionesAbiertas && seccion === 'dura' && <PanelDura {...propsPanel} />}
       {opcionesAbiertas && seccion === 'aviso' && <PanelAviso {...propsPanel} />}
