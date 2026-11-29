@@ -148,6 +148,37 @@ describe('Reorganizar mi día', () => {
   });
 });
 
+describe('Reorganizar con «Lo importante, a tu mejor hora» (paso 9.8)', () => {
+  const rato = { desde: h('15:00'), hasta: h('18:00'), pico: true };
+
+  it('las de prioridad alta van primero a tu mejor rato; las demás, al primer hueco', () => {
+    const informe = tarea({ titulo: 'Informe', prioridad: 'alta', duracion_min: 60 });
+    const compra = tarea({ titulo: 'Compra', duracion_min: 30 });
+    const plan = reorganizar([informe, compra], HOY, h('09:00'), rato);
+    if (plan.tipo !== 'colocadas') throw new Error('debería colocar');
+    expect(plan.colocadas.get(informe.id)).toBe(h('15:00'));
+    expect(plan.colocadas.get(compra.id)).toBe(h('09:00'));
+    expect(plan.rato).toEqual(rato); // el aviso lo dirá
+  });
+
+  it('sin rato, como siempre: la alta, al primer hueco', () => {
+    const informe = tarea({ prioridad: 'alta', duracion_min: 60 });
+    const plan = reorganizar([informe], HOY, h('09:00'));
+    if (plan.tipo !== 'colocadas') throw new Error('debería colocar');
+    expect(plan.colocadas.get(informe.id)).toBe(h('09:00'));
+    expect(plan.rato).toBeUndefined();
+  });
+
+  it('si en tu mejor rato no cabe entera, va al primer hueco y el aviso no lo menciona', () => {
+    const reunion = tarea({ titulo: 'Reunión', hora_limite: '15:00:00', duracion_min: 150 }); // ocupa de 15:00 a 17:30
+    const informe = tarea({ prioridad: 'alta', duracion_min: 60 });
+    const plan = reorganizar([reunion, informe], HOY, h('09:00'), rato);
+    if (plan.tipo !== 'colocadas') throw new Error('debería colocar');
+    expect(plan.colocadas.get(informe.id)).toBe(h('09:00'));
+    expect(plan.rato).toBeUndefined();
+  });
+});
+
 describe('Planificar y Separar', () => {
   it('Planificar pone una tarea sin hora en el primer hueco desde ahora', () => {
     const fija = tarea({ hora_limite: '10:00:00', duracion_min: 60 });

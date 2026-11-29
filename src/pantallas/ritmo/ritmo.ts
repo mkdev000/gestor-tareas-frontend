@@ -11,8 +11,8 @@
 // Aquí se pasa a TU hora con new Date(ms), que usa la zona horaria de tu dispositivo.
 import type { Tarea } from '../useTareas';
 import { aTextoISO, deTextoISO, esFechaValida, semanaDe, sumarDias } from '../../utils/dias';
-import { textoDuracion } from '../tareas/frase';
-import { FIN_DIA, INICIO_DIA, buscarHueco, duracion, esDeHoy, estaAtrasada, hecha, inicioDe, redondearArriba } from '../midia/dia';
+import { normalizar, textoDuracion } from '../tareas/frase';
+import { FIN_DIA, INICIO_DIA, buscarHueco, duracion, esDeHoy, estaAtrasada, hecha, inicioDe, redondearArriba, type Rato } from '../midia/dia';
 
 // ---------- Lo que llega del servidor ----------
 
@@ -324,6 +324,31 @@ export function mejorRato(mapa: MapaEnergia, dow: number) {
   return { franja, n, desde: franja * 3, hasta: franja * 3 + 3 };
 }
 
+// «Lo importante, a tu mejor hora» (paso 9.8): el rato de hoy al que «Reorganizar» manda las tareas importantes.
+// Es tu mejor tramo de hoy de los que aún sirven: al tramo le tiene que quedar 1 hora o más (desde "desde" y dentro del día,
+// de INICIO_DIA a FIN_DIA). Si tu mejor rato ya ha pasado, el mejor de lo que queda (pico: false). null si aún hay pocos datos
+// o si hoy no queda ninguno en el que hayas tachado algo.
+export const MIN_RATO = 60;
+
+export function ratoParaReorganizar(mapa: MapaEnergia, hoy: string, desde: number): Rato | null {
+  if (mapa.total < MINIMO_PARA_MAPA) return null;
+  const fila = mapa.celdas[(deTextoISO(hoy).getDay() + 6) % 7];
+  const pico = fila.indexOf(Math.max(...fila));
+  let mejor = -1;
+  fila.forEach((n, franja) => {
+    const queda = Math.min((franja + 1) * 180, FIN_DIA) - Math.max(franja * 180, desde, INICIO_DIA);
+    if (n > 0 && queda >= MIN_RATO && (mejor < 0 || n > fila[mejor])) mejor = franja;
+  });
+  return mejor < 0 ? null : { desde: mejor * 180, hasta: (mejor + 1) * 180, pico: mejor === pico };
+}
+
+// Lo que se añade al aviso de «Día reorganizado» si algo importante ha ido a tu mejor rato
+export function fraseRato(rato: Rato | undefined) {
+  if (!rato) return '';
+  const horas = `de ${rato.desde / 60} a ${rato.hasta / 60} h`;
+  return rato.pico ? ` Lo importante, ${horas}: tu mejor rato.` : ` Lo importante, ${horas}: tu mejor rato de lo que queda de hoy.`;
+}
+
 const DIAS_PLURAL = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
 const MOMENTOS = ['de madrugada', 'de madrugada', 'a primera hora', 'por la mañana', 'a mediodía', 'por la tarde', 'al caer la tarde', 'por la noche'];
 
@@ -537,6 +562,14 @@ export function duracionHabitual({ listas }: TiemposDeVerdad, categoriaIds: numb
   const claves = categoriaIds.length ? categoriaIds.map(String) : ['-'];
   const reales = listas.filter((c) => claves.includes(c.clave)).map((c) => c.real);
   return reales.length ? Math.max(...reales) : null;
+}
+
+// La duración de una tarea nueva sin duración (paso 9.8), a partir de los NOMBRES de sus categorías (como se escriben en la frase).
+// Solo cuentan las categorías que ya existen: una nueva aún no tiene tiempos. null si no se sabe (entonces, 30 min).
+export function duracionNueva(tiempos: TiemposDeVerdad, nombres: string[], categorias: { id: number; nombre: string }[]) {
+  if (!nombres.length) return duracionHabitual(tiempos, []);
+  const ids = nombres.flatMap((n) => categorias.filter((c) => normalizar(c.nombre) === normalizar(n)).map((c) => c.id));
+  return ids.length ? duracionHabitual(tiempos, ids) : null;
 }
 
 // ---------- La fila de arriba: «las tres preguntas» (paso 9.5, bloque 4) ----------

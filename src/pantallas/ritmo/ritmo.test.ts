@@ -33,6 +33,9 @@ import {
   recordRacha,
   semanaDeTareas,
   duracionHabitual,
+  duracionNueva,
+  fraseRato,
+  ratoParaReorganizar,
   fraseTiempos,
   tiemposDeVerdad,
   nivelCasilla,
@@ -191,6 +194,33 @@ describe('rachaAmable', () => {
     const r = rachaAmable(tachadasLosDias(13, 14, 15, 16), '2026-11-18');
     expect(r.dias).toBe(4);
     expect(r.semana.map((d) => d.estado)).toEqual(['hecho', 'descanso', 'hoy', 'futuro', 'futuro', 'futuro', 'futuro']);
+  });
+});
+
+describe('Lo importante, a tu mejor hora (paso 9.8)', () => {
+  // Lunes: 2 tachadas de 9 a 12 y 1 de 15 a 18 (y 2 el jueves, para llegar al mínimo)
+  const m = mapaEnergia(tachadasDe([tacha(1, en(9, 10)), tacha(2, en(9, 11)), tacha(3, en(9, 17)), tacha(4, en(12, 16)), tacha(5, en(12, 19))]));
+  const lunes = '2026-11-16';
+  const h = (hh: number, mm = 0) => hh * 60 + mm;
+
+  it('si tu mejor rato de hoy aún no ha pasado, es ese', () => {
+    expect(ratoParaReorganizar(m, lunes, h(9))).toEqual({ desde: h(9), hasta: h(12), pico: true });
+  });
+
+  it('si le queda menos de 1 hora, el mejor de lo que queda de hoy', () => {
+    expect(ratoParaReorganizar(m, lunes, h(11, 15))).toEqual({ desde: h(15), hasta: h(18), pico: false });
+  });
+
+  it('si ya no queda ninguno en el que tachas, o hay pocos datos, nada', () => {
+    expect(ratoParaReorganizar(m, lunes, h(18))).toBeNull();
+    expect(ratoParaReorganizar(m, '2026-11-17', h(9))).toBeNull(); // los martes aún no tachas
+    expect(ratoParaReorganizar(mapaEnergia(tachadasLosDias(14, 15)), lunes, h(9))).toBeNull();
+  });
+
+  it('la frase del aviso', () => {
+    expect(fraseRato({ desde: h(9), hasta: h(12), pico: true })).toBe(' Lo importante, de 9 a 12 h: tu mejor rato.');
+    expect(fraseRato({ desde: h(15), hasta: h(18), pico: false })).toBe(' Lo importante, de 15 a 18 h: tu mejor rato de lo que queda de hoy.');
+    expect(fraseRato(undefined)).toBe('');
   });
 });
 
@@ -378,6 +408,18 @@ describe('lo que tardas de verdad', () => {
     expect(duracionHabitual(r, [3, 4])).toBe(40);
     expect(duracionHabitual(r, [5])).toBeNull();
     expect(duracionHabitual(r, [])).toBeNull();
+  });
+
+  it('la duración de una tarea nueva, por los nombres de sus categorías (solo las que ya existen)', () => {
+    const r = tiemposDeVerdad([hecha(30, 40), hecha(30, 40), hecha(30, 40), hecha(30, 25, [casa]), hecha(30, 25, [casa]), hecha(30, 25, [casa])]);
+    const cats = [
+      { id: 3, nombre: 'Estudio' },
+      { id: 4, nombre: 'Casa' },
+    ];
+    expect(duracionNueva(r, ['casa'], cats)).toBe(25); // da igual mayúsculas
+    expect(duracionNueva(r, ['Estudio', 'Nueva'], cats)).toBe(40);
+    expect(duracionNueva(r, ['Nueva'], cats)).toBeNull(); // una categoría nueva aún no tiene tiempos
+    expect(duracionNueva(r, [], cats)).toBeNull(); // sin categoría: aquí no hay tiempos de «sin categoría»
   });
 });
 

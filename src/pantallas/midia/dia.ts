@@ -59,10 +59,19 @@ export function buscarHueco(dura: number, ocupados: Tramo[], desde: number) {
   return null;
 }
 
+// Un rato del día (en minutos desde las 00:00). «pico»: es tu mejor rato del día (si no, el mejor de lo que queda)
+export interface Rato {
+  desde: number;
+  hasta: number;
+  pico?: boolean;
+}
+
 // Coloca las tareas "ids" en los huecos libres de hoy a partir de "desde".
 // Respeta las tareas de hoy que ya tienen hora, siguen pendientes y aún no han terminado.
+// Con "rato" (paso 9.8, «Lo importante, a tu mejor hora»): las de prioridad alta buscan hueco primero dentro de ese rato;
+// si no caben enteras, van al primer hueco libre, como las demás.
 // Devuelve un Map: id → minuto en el que empieza (las que no caben no aparecen).
-export function colocarTareas(tareas: Tarea[], ids: number[], desde: number, hoy: string, ahora: number) {
+export function colocarTareas(tareas: Tarea[], ids: number[], desde: number, hoy: string, ahora: number, rato: Rato | null = null) {
   const mover = new Set(ids);
   const ocupados: Tramo[] = tareas
     .filter((t) => esDeHoy(t, hoy) && !hecha(t) && !mover.has(t.id))
@@ -75,7 +84,8 @@ export function colocarTareas(tareas: Tarea[], ids: number[], desde: number, hoy
     .filter((t) => mover.has(t.id))
     .sort((a, b) => ORDEN_PRIORIDAD[a.prioridad] - ORDEN_PRIORIDAD[b.prioridad] || duracion(a) - duracion(b))
     .forEach((t) => {
-      const inicio = buscarHueco(duracion(t), ocupados, desde);
+      const enRato = rato && t.prioridad === 'alta' ? buscarHueco(duracion(t), ocupados, Math.max(desde, rato.desde)) : null;
+      const inicio = enRato !== null && rato && enRato + duracion(t) <= rato.hasta ? enRato : buscarHueco(duracion(t), ocupados, desde);
       if (inicio === null) return;
       colocadas.set(t.id, inicio);
       ocupados.push({ desde: inicio, hasta: inicio + duracion(t) });
@@ -87,7 +97,7 @@ export function colocarTareas(tareas: Tarea[], ids: number[], desde: number, hoy
 export type Plan =
   | { tipo: 'en-orden' } // no había nada que mover
   | { tipo: 'sin-hueco' } // había que mover, pero no queda hueco hoy
-  | { tipo: 'colocadas'; colocadas: Map<number, number>; sinHueco: number[] };
+  | { tipo: 'colocadas'; colocadas: Map<number, number>; sinHueco: number[]; rato?: Rato }; // rato: si alguna importante ha ido a tu mejor rato
 
 function plan(colocadas: Map<number, number>, ids: number[]): Plan {
   if (colocadas.size === 0) return { tipo: 'sin-hueco' };
@@ -98,11 +108,21 @@ function plan(colocadas: Map<number, number>, ids: number[]): Plan {
   };
 }
 
-// "Reorganizar mi día": las de hoy pendientes que no tienen hora o van atrasadas → a los huecos libres
-export function reorganizar(tareas: Tarea[], hoy: string, ahora: number): Plan {
+// "Reorganizar mi día": las de hoy pendientes que no tienen hora o van atrasadas → a los huecos libres.
+// Con "rato" (el interruptor «Lo importante, a tu mejor hora» encendido), las de prioridad alta van primero ahí.
+export function reorganizar(tareas: Tarea[], hoy: string, ahora: number, rato: Rato | null = null): Plan {
   const ids = tareas.filter((t) => esDeHoy(t, hoy) && !hecha(t) && (inicioDe(t) === null || estaAtrasada(t, hoy, ahora))).map((t) => t.id);
   if (ids.length === 0) return { tipo: 'en-orden' };
-  return plan(colocarTareas(tareas, ids, redondearArriba(ahora), hoy, ahora), ids);
+  const colocadas = colocarTareas(tareas, ids, redondearArriba(ahora), hoy, ahora, rato);
+  const resultado = plan(colocadas, ids);
+  // ¿Alguna importante ha quedado dentro del rato? Entonces se dice en el aviso
+  const enRato =
+    rato &&
+    tareas.some((t) => {
+      const inicio = colocadas.get(t.id);
+      return t.prioridad === 'alta' && inicio !== undefined && inicio >= rato.desde && inicio + duracion(t) <= rato.hasta;
+    });
+  return resultado.tipo === 'colocadas' && enRato ? { ...resultado, rato } : resultado;
 }
 
 // "Planificar" (una tarea sin hora): al primer hueco libre desde ahora
