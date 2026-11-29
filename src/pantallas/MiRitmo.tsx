@@ -33,8 +33,10 @@ import {
   tachadasDe,
   tiemposDeVerdad,
   VALE_MIN,
+  ratoParaReorganizar,
+  fraseRato,
 } from './ritmo/ritmo';
-import { aCambiosHorario, reorganizar } from './midia/dia';
+import { aCambiosHorario, redondearArriba, reorganizar } from './midia/dia';
 import { borrarTarea, cambiarHorario, cerrarSemana, crearHuecoCategoria, crearSubtarea, desatascarTarea } from './tareas/guardar';
 import { textoHora } from './tareas/pulso';
 import { hoyISO } from '../utils/dias';
@@ -194,12 +196,14 @@ function MiRitmo() {
   };
 
   // «¿Te cabe lo de hoy?» → «Reorganizar mi día»: lo mismo que en Mi día (las de hoy sin hora o atrasadas, a los huecos libres),
-  // guardado con una sola petición (PATCH /api/tareas/horario)
+  // guardado con una sola petición (PATCH /api/tareas/horario). Con «Lo importante, a tu mejor hora», las altas van primero a tu mejor rato
   const alReorganizar = async () => {
     if (reorganizando) return;
     setReorganizando(true);
     try {
-      const plan = reorganizar(tareas, hoy, minutosAhora());
+      const minuto = minutosAhora();
+      const rato = energia.activo && datos ? ratoParaReorganizar(datos.mapa, hoy, redondearArriba(minuto)) : null;
+      const plan = reorganizar(tareas, hoy, minuto, rato);
       if (plan.tipo === 'en-orden') setAviso({ titulo: 'Nada que recolocar', texto: 'Para que te quepa, pasa alguna tarea a mañana.' });
       else if (plan.tipo === 'sin-hueco') setAviso({ titulo: 'No queda hueco hoy', texto: 'Mueve alguna tarea a mañana.' });
       else {
@@ -207,7 +211,9 @@ function MiRitmo() {
         const n = plan.colocadas.size;
         setAviso({
           titulo: 'Día reorganizado',
-          texto: n === 1 ? '1 tarea recolocada en los huecos libres, por prioridad.' : `${n} tareas recolocadas en los huecos libres, por prioridad.`,
+          texto:
+            (n === 1 ? '1 tarea recolocada en los huecos libres, por prioridad.' : `${n} tareas recolocadas en los huecos libres, por prioridad.`) +
+            fraseRato(plan.rato),
         });
       }
     } catch (e) {

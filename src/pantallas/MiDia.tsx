@@ -6,7 +6,7 @@
 // Móvil (paso 7.6): "Hoy", con lo mismo adaptado al dedo (midia/HoyMovil.tsx).
 // Día libre (paso 7.8): si hoy no tienes ninguna tarea, el sello «Día libre» y «¿Adelantas algo?» (midia/DiaLibre.tsx).
 // Los cálculos están en midia/dia.ts (con sus pruebas); aquí se guarda y se dibuja.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AvisoFlotante, { type DatosAviso } from '../componentes/base/AvisoFlotante';
 import BriefingDia, { type EstadoReorganizar } from './midia/BriefingDia';
@@ -24,12 +24,16 @@ import {
   loImportante,
   planificar,
   proximasTareas,
+  redondearArriba,
   separar,
   reorganizar,
   resumenDelDia,
   textoBriefing,
   type Plan,
 } from './midia/dia';
+import { useRitmo } from './ritmo/useRitmo';
+import { useAjustesRitmo } from './ritmo/useAjustesRitmo';
+import { fraseRato, mapaEnergia, ratoParaReorganizar, tachadasDe } from './ritmo/ritmo';
 import { alternarCompletada, cambiarHorario } from './tareas/guardar';
 import { horaConCeros } from './tareas/frase';
 import { textoHora } from './tareas/pulso';
@@ -60,6 +64,10 @@ function MiDia() {
   const [planificando, setPlanificando] = useState<number | null>(null);
   const tachando = useRef(new Set<number>()); // tareas que se están tachando (evita el doble toque)
   const { inicial } = useCuenta();
+  // «Lo importante, a tu mejor hora» (Mi ritmo, paso 9.8): para reorganizar hace falta el interruptor y tu mapa de energía
+  const { energia } = useAjustesRitmo();
+  const { historial } = useRitmo();
+  const mapa = useMemo(() => (historial ? mapaEnergia(tachadasDe(historial.eventos)) : null), [historial]);
 
   // La hora avanza cada minuto: así las atrasadas y el tiempo libre se recalculan solos
   useEffect(() => {
@@ -126,7 +134,9 @@ function MiDia() {
     if (estadoReorg !== '') return;
     const empiezo = Date.now();
     setEstadoReorg('trabajando');
-    const plan = reorganizar(tareas, hoy, minutosAhora());
+    const minuto = minutosAhora();
+    const rato = energia.activo && mapa ? ratoParaReorganizar(mapa, hoy, redondearArriba(minuto)) : null;
+    const plan = reorganizar(tareas, hoy, minuto, rato);
     let aviso: DatosAviso | null = null;
     let bien = true;
     if (plan.tipo === 'en-orden') aviso = { titulo: 'Tu día ya está en orden', texto: 'No hay tareas atrasadas ni sin hora.' };
@@ -139,7 +149,9 @@ function MiDia() {
       if (bien)
         aviso = {
           titulo: 'Día reorganizado',
-          texto: n === 1 ? '1 tarea recolocada en los huecos libres, por prioridad.' : `${n} tareas recolocadas en los huecos libres, por prioridad.`,
+          texto:
+            (n === 1 ? '1 tarea recolocada en los huecos libres, por prioridad.' : `${n} tareas recolocadas en los huecos libres, por prioridad.`) +
+            fraseRato(plan.rato),
         };
     }
     await esperar(Math.max(0, MIN_TRABAJANDO_MS - (Date.now() - empiezo)));
