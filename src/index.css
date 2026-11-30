@@ -8350,3 +8350,32 @@ button.menu-opcion:active .menu-flecha {
   color: var(--tachit-acento-fuerte);
   font-weight: 700;
 }
+
+
+/* ---------- Fase 9, paso 9.9: el día de descanso de la racha (no la rompe), con su lunita ---------- */
+/* Tareas (web): en «esta semana», la letra del día de descanso, en morado y con ☾ debajo */
+.cielo-letra.descanso {
+  color: #6b5fb8;
+}
+.cielo-letra.descanso::before {
+  content: '☾';
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  transform: translateX(-50%);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 9px;
+  color: #6b5fb8;
+}
+/* Menú del móvil: en las 7 barritas, el día de descanso es una lunita en vez de barra */
+.menu-racha > span.menu-racha-luna {
+  width: 7px;
+  border-radius: 0;
+  background: none;
+  color: #6b5fb8;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 10px;
+  text-align: center;
+}

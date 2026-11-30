@@ -1,7 +1,7 @@
 // marco/MenuMovil.tsx
 // El menú lateral del móvil (Fase 4, paso 4.6), igual que en el prototipo móvil:
 // entra desde la izquierda con el logo arriba, las opciones con su dato "a la vista" y el pase abajo.
-//  - Mi ritmo: tu racha y una barrita por cada uno de los últimos 7 días
+//  - Mi ritmo: tu racha y una barrita por cada uno de los últimos 7 días (el día de descanso, una lunita ☾; paso 9.9)
 //  - Google Calendar: si está conectado (se conecta en la Fase 11)
 //  - Tema: se cambia tocando los puntitos, sin entrar a otra pantalla
 //  - Ajustes y Ayuda
@@ -17,6 +17,7 @@ import { TEMAS, nombreDelTema, type ClaveTema } from '../tema/temas';
 import { Icono } from './iconos';
 import { useCuenta } from './useCuenta';
 import { ChipMetodo, IconoSalir } from './cuenta';
+import type { DiaReciente } from '../pantallas/ritmo/ritmo';
 
 // El color de cada puntito de Tema (el color de acento de cada tema)
 const COLOR_PUNTO: Record<ClaveTema, string> = { nube: '#7d8cf0', malva: '#b07a9a', peonia: '#e86f9a', cacao: '#d6a58f' };
@@ -24,8 +25,7 @@ const COLOR_PUNTO: Record<ClaveTema, string> = { nube: '#7d8cf0', malva: '#b07a9
 interface Props {
   abierto: boolean;
   alCerrar: () => void;
-  racha: number;
-  ultimos7: boolean[];
+  racha: { dias: number; ultimos7: DiaReciente[] } | null; // la racha amable (null mientras llega tu historial)
 }
 
 function Flecha() {
@@ -36,7 +36,7 @@ function Flecha() {
   );
 }
 
-function MenuMovil({ abierto, alCerrar, racha, ultimos7 }: Props) {
+function MenuMovil({ abierto, alCerrar, racha }: Props) {
   const navigate = useNavigate();
   const cajon = useRef<HTMLDivElement>(null);
   const { tema, cambiarTema } = useTema();
@@ -59,7 +59,9 @@ function MenuMovil({ abierto, alCerrar, racha, ultimos7 }: Props) {
     if (!guardado) setAviso({ titulo: `Tema ${nombreTema} aplicado en este dispositivo`, texto: 'No se ha podido guardar en tu cuenta. Inténtalo más tarde.' });
   };
 
-  const diasConTareas = ultimos7.filter(Boolean).length;
+  const ultimos7 = racha?.ultimos7 ?? [];
+  const diasConTareas = ultimos7.filter((d) => d === 'hecho').length;
+  const descansos = ultimos7.filter((d) => d === 'descanso').length;
 
   return (
     <>
@@ -89,14 +91,26 @@ function MenuMovil({ abierto, alCerrar, racha, ultimos7 }: Props) {
                   </span>
                   <span className="menu-textos">
                     <span className="menu-titulo">Mi ritmo</span>
-                    <span className="menu-dato">{racha === 1 ? '1 día de racha' : `${racha} días de racha`}</span>
+                    {racha && <span className="menu-dato">{racha.dias === 1 ? '1 día de racha' : `${racha.dias} días de racha`}</span>}
                   </span>
                   <span className="menu-derecha">
-                    <span className="menu-racha" role="img" aria-label={`${diasConTareas} de 7 días con tareas hechas`}>
-                      {ultimos7.map((hizo, i) => (
-                        <span key={i} className={hizo ? 'hizo' : ''} style={{ height: hizo ? 8 + i * 2 : 6 }} />
-                      ))}
-                    </span>
+                    {racha && (
+                      <span
+                        className="menu-racha"
+                        role="img"
+                        aria-label={`${diasConTareas} de 7 días con tareas hechas${descansos ? ` y ${descansos} de descanso` : ''}`}
+                      >
+                        {ultimos7.map((d, i) =>
+                          d === 'descanso' ? (
+                            <span key={i} className="menu-racha-luna">
+                              ☾
+                            </span>
+                          ) : (
+                            <span key={i} className={d === 'hecho' ? 'hizo' : ''} style={{ height: d === 'hecho' ? 8 + i * 2 : 6 }} />
+                          ),
+                        )}
+                      </span>
+                    )}
                     <Flecha />
                   </span>
                 </button>

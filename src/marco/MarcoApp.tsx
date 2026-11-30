@@ -7,10 +7,11 @@
 // No hay que elegir a mano: Tailwind enseña una cosa u otra con "hidden lg:block" / "lg:hidden".
 // Lo que vale para todas las pantallas se hace aquí UNA vez:
 //  - traer el tema que elegiste en tu cuenta
-//  - pedir los datos de las barras (anillo, categorías, racha) y pasárselos a cada una
+//  - pedir los datos de las barras (anillo, categorías) y pasárselos a cada una
+//  - pedir tu historial de Mi ritmo UNA vez y compartirlo con todas las pantallas (paso 9.9): de ahí sale la racha
 //  - enseñar el aviso de bienvenida al entrar ("Sesión iniciada", "Cuenta creada con Google"...)
 //  - «Hoy es un día especial» (paso 7.7): si hoy hay una tarea con tarta, el confeti y su tarjeta
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import AvisoFlotante, { type DatosAviso } from '../componentes/base/AvisoFlotante';
 import { useTema } from '../tema/contextoTema';
@@ -21,6 +22,9 @@ import MenuMovil from './MenuMovil';
 import DiaEspecial from './DiaEspecial';
 import ConmutadorVista from '../pantallas/calendario/ConmutadorVista';
 import { useResumenBarra } from './useResumenBarra';
+import { ContextoRitmo, useCargarRitmo } from '../pantallas/ritmo/useRitmo';
+import { rachaAmable, tachadasDe, ultimos7Dias } from '../pantallas/ritmo/ritmo';
+import { hoyISO } from '../utils/dias';
 
 // El nombre de cada pantalla, para la cabecera (web) y el título grande (móvil)
 const TITULOS: Record<string, string> = {
@@ -39,6 +43,15 @@ function MarcoApp() {
   const navigate = useNavigate();
   const { cargarTemaDeLaCuenta } = useTema();
   const resumen = useResumenBarra();
+  // Tu historial (para la racha del menú y para las pantallas que lo usan) y la racha amable, la misma que en Mi ritmo
+  const ritmo = useCargarRitmo();
+  const racha = useMemo(() => {
+    if (!ritmo.historial) return null;
+    const hoy = hoyISO();
+    const tachadas = tachadasDe(ritmo.historial.eventos);
+    const amable = rachaAmable(tachadas, hoy);
+    return { dias: amable.dias, ultimos7: ultimos7Dias(new Set(tachadas.map((t) => t.dia)), amable, hoy) };
+  }, [ritmo.historial]);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const abrirMenu = useCallback(() => setMenuAbierto(true), []);
   const cerrarMenu = useCallback(() => setMenuAbierto(false), []);
@@ -74,46 +87,48 @@ function MarcoApp() {
   const titulo = TITULOS[location.pathname] ?? '';
 
   return (
-    <div className="flex min-h-screen bg-tachit-fondo font-jakarta text-[#0f1f2e]">
-      {/* Web: la barra lateral */}
-      <div className="hidden lg:block">
-        <BarraLateral resumen={resumen} />
-      </div>
+    <ContextoRitmo.Provider value={ritmo}>
+      <div className="flex min-h-screen bg-tachit-fondo font-jakarta text-[#0f1f2e]">
+        {/* Web: la barra lateral */}
+        <div className="hidden lg:block">
+          <BarraLateral resumen={resumen} />
+        </div>
 
-      <div className="flex min-w-0 grow flex-col">
-        {/* Web: la cabecera (ella misma se esconde en el móvil, para poder quedarse pegada arriba al hacer scroll) */}
-        <Cabecera titulo={titulo} alNuevaTarea={nuevaTarea} />
-        {/* Móvil: abajo se deja sitio (pb-[120px]) para que la barra flotante no tape nada */}
-        <main className="grow px-5 pt-8 pb-[120px] lg:px-8 lg:pt-7 lg:pb-10">
-          {/* Móvil: el título grande de la pantalla, como en el prototipo móvil
+        <div className="flex min-w-0 grow flex-col">
+          {/* Web: la cabecera (ella misma se esconde en el móvil, para poder quedarse pegada arriba al hacer scroll) */}
+          <Cabecera titulo={titulo} alNuevaTarea={nuevaTarea} />
+          {/* Móvil: abajo se deja sitio (pb-[120px]) para que la barra flotante no tape nada */}
+          <main className="grow px-5 pt-8 pb-[120px] lg:px-8 lg:pt-7 lg:pb-10">
+            {/* Móvil: el título grande de la pantalla, como en el prototipo móvil
               (menos en Mi día: allí "Hoy" tiene su propia cabecera con el día, paso 7.6) */}
-          {/* En el Calendario, al lado del título va «Mes | Semana» (paso 8.4), como en el prototipo móvil */}
-          {location.pathname !== '/hoy' && (
-            <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
-              <h1 className="m-0 text-[30px] font-extrabold tracking-[-1px]">{titulo}</h1>
-              {location.pathname === '/calendario' && <ConmutadorVista />}
-            </div>
-          )}
-          <Outlet />
-        </main>
-      </div>
+            {/* En el Calendario, al lado del título va «Mes | Semana» (paso 8.4), como en el prototipo móvil */}
+            {location.pathname !== '/hoy' && (
+              <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
+                <h1 className="m-0 text-[30px] font-extrabold tracking-[-1px]">{titulo}</h1>
+                {location.pathname === '/calendario' && <ConmutadorVista />}
+              </div>
+            )}
+            <Outlet />
+          </main>
+        </div>
 
-      {/* Móvil: la barra de abajo y el menú lateral */}
-      <div className="lg:hidden">
-        <BarraInferior
-          pendientes={resumen.pendientes}
-          hechasHoy={resumen.hechasHoy}
-          menuAbierto={menuAbierto}
-          alAbrirMenu={abrirMenu}
-          alNuevaTarea={nuevaTarea}
-        />
-      </div>
-      <MenuMovil abierto={menuAbierto} alCerrar={cerrarMenu} racha={resumen.racha} ultimos7={resumen.ultimos7} />
+        {/* Móvil: la barra de abajo y el menú lateral */}
+        <div className="lg:hidden">
+          <BarraInferior
+            pendientes={resumen.pendientes}
+            hechasHoy={resumen.hechasHoy}
+            menuAbierto={menuAbierto}
+            alAbrirMenu={abrirMenu}
+            alNuevaTarea={nuevaTarea}
+          />
+        </div>
+        <MenuMovil abierto={menuAbierto} alCerrar={cerrarMenu} racha={racha} />
 
-      {bienvenida && <AvisoFlotante aviso={bienvenida} alCerrar={cerrarBienvenida} />}
-      {/* "Ver en el calendario" lleva a ese día (el Calendario lo usará cuando se rehaga en la Fase 8) */}
-      <DiaEspecial especial={resumen.especial} alVerCalendario={(dia) => navigate('/calendario', { state: { dia } })} />
-    </div>
+        {bienvenida && <AvisoFlotante aviso={bienvenida} alCerrar={cerrarBienvenida} />}
+        {/* "Ver en el calendario" lleva a ese día (el Calendario lo usará cuando se rehaga en la Fase 8) */}
+        <DiaEspecial especial={resumen.especial} alVerCalendario={(dia) => navigate('/calendario', { state: { dia } })} />
+      </div>
+    </ContextoRitmo.Provider>
   );
 }
 

@@ -5,7 +5,6 @@
 //    Solo salen las que tienen tareas esta semana. Cuando terminas todas, se tachan y se quedan
 //    tachadas el resto de ese día; al día siguiente se ocultan (la categoría NO se borra: vuelve
 //    a salir sola cuando tenga tareas otra semana). Borrarla de verdad será en Ajustes (Fase 10).
-//  - la racha (menú del móvil): cuántos días seguidos has tachado algo y los últimos 7 días
 //  - el "día especial" (paso 7.7): la tarea de hoy con el icono de tarta que aún no has tachado
 // Se pide UNA vez en el marco (MarcoApp) y se pasa a las tres piezas, así no se repiten peticiones.
 // Es un "hook" propio: una función que empieza por "use" y que puede usar otros hooks de React
@@ -14,7 +13,6 @@ import { useEffect, useState } from 'react';
 import { pedirConSesion } from '../utils/sesion';
 import { alCambiarTareas } from '../utils/avisosTareas';
 import { aTextoISO, hoyISO, semanaDe } from '../utils/dias';
-import { calcularRacha } from '../utils/racha';
 
 // Solo lo que la barra necesita de cada tarea y de cada categoría (la API manda más campos)
 interface TareaApi {
@@ -45,8 +43,6 @@ export interface ResumenBarra {
   pendientes: number;
   hechasHoy: number;
   categorias: ResumenCategoria[];
-  racha: number; // días seguidos (hasta hoy o hasta ayer) con alguna tarea tachada
-  ultimos7: boolean[]; // de hace 6 días a hoy: ¿tachaste algo ese día?
   especial: DiaEspecialHoy | null; // hoy hay una tarea con tarta sin tachar (paso 7.7)
 }
 
@@ -66,7 +62,7 @@ function diaDeUltimoCambio(tarea: TareaApi) {
   return tarea.fecha_limite ? tarea.fecha_limite.slice(0, 10) : '';
 }
 
-const VACIO: ResumenBarra = { pendientes: 0, hechasHoy: 0, categorias: [], racha: 0, ultimos7: Array(7).fill(false), especial: null };
+const VACIO: ResumenBarra = { pendientes: 0, hechasHoy: 0, categorias: [], especial: null };
 
 // El día especial: entre las tareas de hoy con el icono de tarta y sin tachar, la primera por hora
 // (las que no tienen hora, al final). Solo la tarta, como el prototipo: el aviso dice "hoy toca felicitar".
@@ -109,10 +105,7 @@ function calcularResumen(tareas: TareaApi[], categorias: CategoriaApi[]): Resume
     return [{ id: categoria.id, nombre: categoria.nombre, color: categoria.color, total: suyas.length, hechas }];
   });
 
-  // La racha (cálculo compartido con el "Pulso del día", en utils/racha.ts)
-  const { dias: racha, ultimos7 } = calcularRacha(tareas);
-
-  return { pendientes, hechasHoy, categorias: resumenCategorias, racha, ultimos7, especial: diaEspecial(tareas, hoy) };
+  return { pendientes, hechasHoy, categorias: resumenCategorias, especial: diaEspecial(tareas, hoy) };
 }
 
 export function useResumenBarra(): ResumenBarra {
