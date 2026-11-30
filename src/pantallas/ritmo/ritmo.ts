@@ -172,6 +172,17 @@ export function rachaAmable(tachadas: Tachada[], hoy: string): RachaAmable {
   return { dias, descansos, hoyHecho, semana };
 }
 
+// Los últimos 7 días (de hace 6 días a hoy), para las barritas del menú del móvil (paso 9.9):
+// 'hecho' si tachaste algo, 'descanso' si fue el día de descanso que salvó la racha, 'nada' si no
+export type DiaReciente = 'hecho' | 'descanso' | 'nada';
+
+export function ultimos7Dias(dias: Set<string>, racha: RachaAmable, hoy: string): DiaReciente[] {
+  return [6, 5, 4, 3, 2, 1, 0].map((n) => {
+    const dia = sumarDias(hoy, -n);
+    return dias.has(dia) ? 'hecho' : racha.descansos.includes(dia) ? 'descanso' : 'nada';
+  });
+}
+
 // ---------- El pulso de la semana (la cabecera «Así va tu semana», paso 9.4) ----------
 // La semana se dibuja como la línea de pulso del icono de Mi ritmo: cada día sube según cuántas tareas
 // tachaste; el descanso queda plano (con su lunita); hoy lleva un puntito y lo que falta, línea discontinua.

@@ -36,6 +36,7 @@ import {
   duracionNueva,
   fraseRato,
   ratoParaReorganizar,
+  ultimos7Dias,
   fraseTiempos,
   tiemposDeVerdad,
   nivelCasilla,
@@ -160,6 +161,16 @@ describe('rachaAmable', () => {
     const r = rachaAmable(tachadasLosDias(9, 10, 12, 13, 14, 15, 16), HOY);
     expect(r.dias).toBe(7);
     expect(r.descansos).toEqual(['2026-11-11']);
+  });
+
+  it('los últimos 7 días para el menú: el descanso sale como descanso (la lunita), no como «nada»', () => {
+    const tachadas = tachadasLosDias(9, 10, 12, 13, 14, 15, 16);
+    const r = rachaAmable(tachadas, HOY);
+    // Del 10 al 16: el 11 fue el descanso
+    expect(ultimos7Dias(new Set(tachadas.map((t) => t.dia)), r, HOY)).toEqual(['hecho', 'descanso', 'hecho', 'hecho', 'hecho', 'hecho', 'hecho']);
+    // Sin racha, un día sin tachar es «nada»
+    const pocas = tachadasLosDias(16);
+    expect(ultimos7Dias(new Set(pocas.map((t) => t.dia)), rachaAmable(pocas, HOY), HOY)).toEqual(['nada', 'nada', 'nada', 'nada', 'nada', 'nada', 'hecho']);
   });
 
   it('dos días sin tachar en la misma semana sí la rompen', () => {
