@@ -5,11 +5,13 @@
 //  - tu inicial en una ficha blanca, con el sol (o la luna) asomando por detrás
 //  - el saludo según la hora y una frase: «Es martes 29: te quedan 3 tareas por tachar hoy y llevas 7 días seguidos tachando algo.»
 //  - a la derecha, la semana (L M X J V S D) con los días en que tachaste algo tachados; al pulsarla, va a Mi ritmo
+// La racha es la amable de Mi ritmo (paso 9.9): sale del historial (el día en que tachaste de verdad) y tiene 1 día de
+// descanso por semana, que se ve con una lunita ☾. Mientras llega el historial, la frase no dice nada de la racha.
 // En el móvil no sale (allí la pantalla Hoy ya tiene su resumen).
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Tarea } from '../useTareas';
-import { calcularRacha } from '../../utils/racha';
+import { useRacha } from '../ritmo/useRitmo';
 import { deTextoISO, hoyISO } from '../../utils/dias';
 import { useCuenta } from '../../marco/useCuenta';
 import { astroDe, colorFranja, momentoDe, saludoDe, solEnEspana } from './cieloArriba';
@@ -41,21 +43,25 @@ function CabeceraTareas({ tareas }: { tareas: Tarea[] }) {
   // Lo de hoy y la racha
   const deHoy = tareas.filter((t) => t.fecha_limite?.slice(0, 10) === hoy);
   const quedan = deHoy.filter((t) => t.estado !== 'completada').length;
-  const racha = calcularRacha(tareas);
-  const hoyTachado = racha.ultimos7[6];
-  const dias = `${racha.dias} ${racha.dias === 1 ? 'día seguido' : 'días seguidos'}`;
+  const racha = useRacha()?.racha ?? null; // null: aún no ha llegado tu historial
+  const hoyTachado = !!racha?.hoyHecho;
+  const nDias = racha?.dias ?? 0;
+  const dias = `${nDias} ${nDias === 1 ? 'día seguido' : 'días seguidos'}`;
   const esHoy = `Es ${DIA_LARGO[fechaHoy.getDay()]} ${fechaHoy.getDate()}`;
 
-  // La semana de lunes a domingo; los días pasados salen de los últimos 7 de la racha
+  // La semana de lunes a domingo, la misma de Mi ritmo: tachado el día en que tachaste algo; el de descanso, con lunita
   const hoyEnSemana = (fechaHoy.getDay() + 6) % 7; // lunes = 0 ... domingo = 6
   const semana = LETRAS.map((letra, i) => {
     const futuro = i > hoyEnSemana;
-    const hecho = !futuro && racha.ultimos7[6 - (hoyEnSemana - i)];
+    const estadoDia = racha?.semana[i]?.estado;
+    const hecho = estadoDia === 'hecho';
+    const descanso = estadoDia === 'descanso';
     const esHoyLetra = i === hoyEnSemana;
-    const estado = futuro ? 'aún no ha llegado' : hecho ? 'tachaste algo' : esHoyLetra ? 'aún nada' : 'nada tachado';
+    const estado = futuro ? 'aún no ha llegado' : hecho ? 'tachaste algo' : descanso ? 'descanso, no rompe la racha' : esHoyLetra ? 'aún nada' : 'nada tachado';
     return {
       letra,
       hecho,
+      descanso,
       futuro,
       esHoy: esHoyLetra,
       titulo: `${esHoyLetra ? 'hoy' : NOMBRE_LETRA[i]}: ${estado}`,
@@ -73,7 +79,21 @@ function CabeceraTareas({ tareas }: { tareas: Tarea[] }) {
     </span>
   );
   let frase;
-  if (!deHoy.length)
+  if (!racha) {
+    // Aún no ha llegado tu historial: solo lo de hoy (así no sale un momento «empieza tu racha» y luego «12 días»)
+    const cuantas = `${quedan} ${quedan === 1 ? 'tarea por tachar' : 'tareas por tachar'}`;
+    frase = !deHoy.length ? (
+      <>{esHoy} y hoy no tienes nada apuntado.</>
+    ) : !quedan ? (
+      <>
+        {esHoy} y hoy ya lo tienes <b>todo tachado</b>.
+      </>
+    ) : (
+      <>
+        {esHoy}: te {quedan === 1 ? 'queda' : 'quedan'} <b>{cuantas}</b> hoy.
+      </>
+    );
+  } else if (!deHoy.length)
     frase = racha.dias ? (
       <>
         {esHoy} y hoy no tienes nada apuntado. Llevas {marca} tachando algo.
@@ -149,13 +169,17 @@ function CabeceraTareas({ tareas }: { tareas: Tarea[] }) {
       <button
         type="button"
         onClick={() => navigate('/ritmo')}
-        aria-label={`Esta semana has tachado algo ${tachadosSemana} ${tachadosSemana === 1 ? 'día' : 'días'}. Racha: ${dias}. Ver en Mi ritmo`}
+        aria-label={`Esta semana has tachado algo ${tachadosSemana} ${tachadosSemana === 1 ? 'día' : 'días'}.${racha ? ` Racha: ${dias}.` : ''} Ver en Mi ritmo`}
         title="Ver tu racha en Mi ritmo"
         className="cielo-semana"
       >
         <span aria-hidden="true" className="cielo-letras">
           {semana.map((d) => (
-            <span key={d.letra} title={d.titulo} className={'cielo-letra' + (d.hecho ? ' hecho' : '') + (d.esHoy ? ' hoy' : '') + (d.futuro ? ' futuro' : '')}>
+            <span
+              key={d.letra}
+              title={d.titulo}
+              className={'cielo-letra' + (d.hecho ? ' hecho' : '') + (d.descanso ? ' descanso' : '') + (d.esHoy ? ' hoy' : '') + (d.futuro ? ' futuro' : '')}
+            >
               {d.letra}
             </span>
           ))}
