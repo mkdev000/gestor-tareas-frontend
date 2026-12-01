@@ -5305,7 +5305,7 @@ button.menu-opcion:active .menu-flecha {
   font-weight: 600;
 }
 .midia-siguiente-hora {
-  color: #f2711c; /* el naranja claro de las horas, como en la nota */
+  color: #a84a0a; /* el naranja oscuro de «prioridad alta»: el claro (#f2711c) no se leía bien sobre blanco (9.10) */
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -7458,7 +7458,7 @@ button.menu-opcion:active .menu-flecha {
   padding: 9px 10px 8px;
   border: 1px solid #e6ebf2;
   border-radius: 10px;
-  background: repeating-linear-gradient(#fff 0 17px, #e9eef6 17px 18px);
+  background: repeating-linear-gradient(#fff 0 28px, #e9eef6 28px 29px);
 }
 .ritmo-libreta-dia {
   display: flex;
@@ -7471,7 +7471,7 @@ button.menu-opcion:active .menu-flecha {
   display: flex;
   align-items: center;
   width: 100%;
-  height: 13px;
+  height: 24px; /* 24 px: lo mínimo para pulsarla o tocarla (9.7 en el móvil, 9.10 también en la web) */
   padding: 0;
   border: 0;
   background: none;
@@ -7644,12 +7644,6 @@ button.menu-opcion:active .menu-flecha {
   }
   .ritmo-pregunta-frase {
     font-size: 18px;
-  }
-  .ritmo-raya {
-    height: 24px; /* 9.7: 24 px, lo mínimo para tocarla con el dedo */
-  }
-  .ritmo-libreta {
-    background: repeating-linear-gradient(#fff 0 28px, #e9eef6 28px 29px);
   }
 }
 
