@@ -9,6 +9,7 @@
 //  - traer el tema que elegiste en tu cuenta
 //  - pedir los datos de las barras (anillo, categorías) y pasárselos a cada una
 //  - pedir tu historial de Mi ritmo UNA vez y compartirlo con todas las pantallas (paso 9.9): de ahí sale la racha
+//  - pedir tu horario (a qué hora empieza y acaba tu día) UNA vez y compartirlo con todas las pantallas (paso 10.3)
 //  - enseñar el aviso de bienvenida al entrar ("Sesión iniciada", "Cuenta creada con Google"...)
 //  - «Hoy es un día especial» (paso 7.7): si hoy hay una tarea con tarta, el confeti y su tarjeta
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -23,6 +24,7 @@ import DiaEspecial from './DiaEspecial';
 import ConmutadorVista from '../pantallas/calendario/ConmutadorVista';
 import { useResumenBarra } from './useResumenBarra';
 import { ContextoRitmo, useCargarRitmo } from '../pantallas/ritmo/useRitmo';
+import { ContextoHorario, useCargarHorario } from './useHorario';
 import { rachaAmable, tachadasDe, ultimos7Dias } from '../pantallas/ritmo/ritmo';
 import { hoyISO } from '../utils/dias';
 
@@ -45,6 +47,8 @@ function MarcoApp() {
   const resumen = useResumenBarra();
   // Tu historial (para la racha del menú y para las pantallas que lo usan) y la racha amable, la misma que en Mi ritmo
   const ritmo = useCargarRitmo();
+  // Tu horario: lo usan Mi día y Mi ritmo
+  const horario = useCargarHorario();
   const racha = useMemo(() => {
     if (!ritmo.historial) return null;
     const hoy = hoyISO();
@@ -88,46 +92,48 @@ function MarcoApp() {
 
   return (
     <ContextoRitmo.Provider value={ritmo}>
-      <div className="flex min-h-screen bg-tachit-fondo font-jakarta text-[#0f1f2e]">
-        {/* Web: la barra lateral */}
-        <div className="hidden lg:block">
-          <BarraLateral resumen={resumen} />
-        </div>
+      <ContextoHorario.Provider value={horario}>
+        <div className="flex min-h-screen bg-tachit-fondo font-jakarta text-[#0f1f2e]">
+          {/* Web: la barra lateral */}
+          <div className="hidden lg:block">
+            <BarraLateral resumen={resumen} />
+          </div>
 
-        <div className="flex min-w-0 grow flex-col">
-          {/* Web: la cabecera (ella misma se esconde en el móvil, para poder quedarse pegada arriba al hacer scroll) */}
-          <Cabecera titulo={titulo} alNuevaTarea={nuevaTarea} />
-          {/* Móvil: abajo se deja sitio (pb-[120px]) para que la barra flotante no tape nada */}
-          <main className="grow px-5 pt-8 pb-[120px] lg:px-8 lg:pt-7 lg:pb-10">
-            {/* Móvil: el título grande de la pantalla, como en el prototipo móvil
+          <div className="flex min-w-0 grow flex-col">
+            {/* Web: la cabecera (ella misma se esconde en el móvil, para poder quedarse pegada arriba al hacer scroll) */}
+            <Cabecera titulo={titulo} alNuevaTarea={nuevaTarea} />
+            {/* Móvil: abajo se deja sitio (pb-[120px]) para que la barra flotante no tape nada */}
+            <main className="grow px-5 pt-8 pb-[120px] lg:px-8 lg:pt-7 lg:pb-10">
+              {/* Móvil: el título grande de la pantalla, como en el prototipo móvil
               (menos en Mi día: allí "Hoy" tiene su propia cabecera con el día, paso 7.6) */}
-            {/* En el Calendario, al lado del título va «Mes | Semana» (paso 8.4), como en el prototipo móvil */}
-            {location.pathname !== '/hoy' && (
-              <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
-                <h1 className="m-0 text-[30px] font-extrabold tracking-[-1px]">{titulo}</h1>
-                {location.pathname === '/calendario' && <ConmutadorVista />}
-              </div>
-            )}
-            <Outlet />
-          </main>
-        </div>
+              {/* En el Calendario, al lado del título va «Mes | Semana» (paso 8.4), como en el prototipo móvil */}
+              {location.pathname !== '/hoy' && (
+                <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
+                  <h1 className="m-0 text-[30px] font-extrabold tracking-[-1px]">{titulo}</h1>
+                  {location.pathname === '/calendario' && <ConmutadorVista />}
+                </div>
+              )}
+              <Outlet />
+            </main>
+          </div>
 
-        {/* Móvil: la barra de abajo y el menú lateral */}
-        <div className="lg:hidden">
-          <BarraInferior
-            pendientes={resumen.pendientes}
-            hechasHoy={resumen.hechasHoy}
-            menuAbierto={menuAbierto}
-            alAbrirMenu={abrirMenu}
-            alNuevaTarea={nuevaTarea}
-          />
-        </div>
-        <MenuMovil abierto={menuAbierto} alCerrar={cerrarMenu} racha={racha} />
+          {/* Móvil: la barra de abajo y el menú lateral */}
+          <div className="lg:hidden">
+            <BarraInferior
+              pendientes={resumen.pendientes}
+              hechasHoy={resumen.hechasHoy}
+              menuAbierto={menuAbierto}
+              alAbrirMenu={abrirMenu}
+              alNuevaTarea={nuevaTarea}
+            />
+          </div>
+          <MenuMovil abierto={menuAbierto} alCerrar={cerrarMenu} racha={racha} />
 
-        {bienvenida && <AvisoFlotante aviso={bienvenida} alCerrar={cerrarBienvenida} />}
-        {/* "Ver en el calendario" lleva a ese día (el Calendario lo usará cuando se rehaga en la Fase 8) */}
-        <DiaEspecial especial={resumen.especial} alVerCalendario={(dia) => navigate('/calendario', { state: { dia } })} />
-      </div>
+          {bienvenida && <AvisoFlotante aviso={bienvenida} alCerrar={cerrarBienvenida} />}
+          {/* "Ver en el calendario" lleva a ese día (el Calendario lo usará cuando se rehaga en la Fase 8) */}
+          <DiaEspecial especial={resumen.especial} alVerCalendario={(dia) => navigate('/calendario', { state: { dia } })} />
+        </div>
+      </ContextoHorario.Provider>
     </ContextoRitmo.Provider>
   );
 }
