@@ -14,7 +14,8 @@ import Ayuda from './Ayuda';
 import { empezarArrastre } from './arrastre';
 import { textoDuracion } from '../tareas/frase';
 import { estiloPrioridad } from '../tareas/prioridades';
-import { INICIO_DIA, textoHora } from '../tareas/pulso';
+import { textoHora } from '../tareas/pulso';
+import { useHorario } from '../../marco/useHorario';
 
 interface PropsSinHora {
   tareas: Tarea[];
@@ -94,6 +95,7 @@ function Tachon() {
 }
 
 export function ResumenDia({ resumen, hilo, recolocando, alRecolocar }: PropsResumen) {
+  const horario = useHorario(); // el hilo empieza cuando empieza tu día
   const atrasadas = resumen.atrasadas;
   const vasAlDia = atrasadas.length === 0 && hilo.total > 0 && hilo.hechas < hilo.total;
   return (
@@ -119,7 +121,7 @@ export function ResumenDia({ resumen, hilo, recolocando, alRecolocar }: PropsRes
         <span className="midia-hilo-ahora" style={{ left: `${hilo.ahora}%` }}>
           <span>ahora</span>
         </span>
-        <span className="midia-hilo-etiqueta left-0">{textoHora(INICIO_DIA)}</span>
+        <span className="midia-hilo-etiqueta left-0">{textoHora(horario.inicio)}</span>
         <span className="midia-hilo-etiqueta right-0">sin hora</span>
       </div>
       <p className="midia-frase">

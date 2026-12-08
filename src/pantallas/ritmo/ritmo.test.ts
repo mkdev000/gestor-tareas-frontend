@@ -653,3 +653,24 @@ describe('pulsoSemana y trazosPulso (la cabecera «Así va tu semana»)', () => 
     expect(txv.detalle).toBe('Esta semana aún no has tachado nada.');
   });
 });
+
+describe('tu horario en Mi ritmo (paso 10.3)', () => {
+  const h = (hh: number, mm = 0) => hh * 60 + mm;
+  const tarde = { inicio: h(14), fin: h(23) };
+
+  it('«¿Te cabe lo de hoy?» cuenta lo que queda de TU día', () => {
+    expect(cabeHoy([], HOY, h(10), tarde).diaMin).toBe(9 * 60); // aún no ha empezado: desde las 14
+    expect(cabeHoy([], HOY, h(22), tarde).diaMin).toBe(60);
+  });
+
+  it('el rato libre del vale, dentro de tu día (y mañana, desde que empieza)', () => {
+    expect(huecoVale([], HOY, h(9), tarde)).toEqual({ dia: HOY, inicio: h(14) });
+    expect(huecoVale([], HOY, h(22, 50), tarde)).toEqual({ dia: '2026-11-17', inicio: h(14) });
+  });
+
+  it('tu mejor rato solo vale si le queda 1 hora dentro de tu día', () => {
+    // Lunes: tu mejor rato es de 9 a 12; con un día de 14 a 23 ya no sirve, y el de 15 a 18 sí
+    const m = mapaEnergia(tachadasDe([tacha(1, en(9, 10)), tacha(2, en(9, 11)), tacha(3, en(9, 17)), tacha(4, en(12, 16)), tacha(5, en(12, 19))]));
+    expect(ratoParaReorganizar(m, '2026-11-16', h(9), tarde)).toEqual({ desde: h(15), hasta: h(18), pico: false });
+  });
+});

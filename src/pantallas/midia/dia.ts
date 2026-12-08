@@ -1,7 +1,7 @@
 // pantallas/midia/dia.ts
 // Los cálculos de Mi día (Fase 7, paso 7.3), separados del dibujo, como en el prototipo:
 //  - qué tareas son de hoy, cuáles van atrasadas y cuánto duran
-//  - los huecos libres del día (de 8:00 a 22:00, de 15 en 15 minutos, desde ahora)
+//  - los huecos libres del día (dentro de tu horario, de 15 en 15 minutos, desde ahora)
 //  - "Reorganizar mi día", "Planificar" y "Separar": dónde colocar cada tarea
 //  - qué tareas se pisan y cómo ponerlas lado a lado en la línea de tiempo (carriles)
 //  - el resumen del día y el texto del briefing
@@ -11,10 +11,13 @@
 import type { Tarea } from '../useTareas';
 import type { Prioridad } from '../tareas/frase';
 import { horaConCeros, textoDuracion } from '../tareas/frase';
-import { INICIO_DIA, FIN_DIA, minutosDe, textoHora } from '../tareas/pulso';
+import { minutosDe, textoHora } from '../tareas/pulso';
 import { deTextoISO, sumarDias } from '../../utils/dias';
+import { HORARIO_POR_DEFECTO, type Horario } from '../../utils/horario';
 
-export { INICIO_DIA, FIN_DIA };
+// Tu horario (paso 10.3): las funciones que lo necesitan lo reciben al final. Si no se pasa, el de siempre (8:00–22:00),
+// así las pruebas de antes siguen valiendo. Las pantallas SIEMPRE pasan el tuyo (useHorario).
+const DEF = HORARIO_POR_DEFECTO;
 
 // Los minutos van "de 15 en 15" (9:00, 9:15, 9:30...), como en el prototipo
 const PASO = 15;
@@ -51,9 +54,9 @@ export function cabe(inicio: number, dura: number, ocupados: Tramo[]) {
   return ocupados.every((o) => inicio + dura <= o.desde || inicio >= o.hasta);
 }
 
-// El primer hueco donde cabe, buscando de 15 en 15 desde "desde" hasta las 22:00. null si no hay
-export function buscarHueco(dura: number, ocupados: Tramo[], desde: number) {
-  for (let inicio = Math.max(desde, INICIO_DIA); inicio + dura <= FIN_DIA; inicio += PASO) {
+// El primer hueco donde cabe, buscando de 15 en 15 desde "desde" hasta que acaba tu día. null si no hay
+export function buscarHueco(dura: number, ocupados: Tramo[], desde: number, horario: Horario = DEF) {
+  for (let inicio = Math.max(desde, horario.inicio); inicio + dura <= horario.fin; inicio += PASO) {
     if (cabe(inicio, dura, ocupados)) return inicio;
   }
   return null;
@@ -71,7 +74,7 @@ export interface Rato {
 // Con "rato" (paso 9.8, «Lo importante, a tu mejor hora»): las de prioridad alta buscan hueco primero dentro de ese rato;
 // si no caben enteras, van al primer hueco libre, como las demás.
 // Devuelve un Map: id → minuto en el que empieza (las que no caben no aparecen).
-export function colocarTareas(tareas: Tarea[], ids: number[], desde: number, hoy: string, ahora: number, rato: Rato | null = null) {
+export function colocarTareas(tareas: Tarea[], ids: number[], desde: number, hoy: string, ahora: number, rato: Rato | null = null, horario: Horario = DEF) {
   const mover = new Set(ids);
   const ocupados: Tramo[] = tareas
     .filter((t) => esDeHoy(t, hoy) && !hecha(t) && !mover.has(t.id))
@@ -84,8 +87,8 @@ export function colocarTareas(tareas: Tarea[], ids: number[], desde: number, hoy
     .filter((t) => mover.has(t.id))
     .sort((a, b) => ORDEN_PRIORIDAD[a.prioridad] - ORDEN_PRIORIDAD[b.prioridad] || duracion(a) - duracion(b))
     .forEach((t) => {
-      const enRato = rato && t.prioridad === 'alta' ? buscarHueco(duracion(t), ocupados, Math.max(desde, rato.desde)) : null;
-      const inicio = enRato !== null && rato && enRato + duracion(t) <= rato.hasta ? enRato : buscarHueco(duracion(t), ocupados, desde);
+      const enRato = rato && t.prioridad === 'alta' ? buscarHueco(duracion(t), ocupados, Math.max(desde, rato.desde), horario) : null;
+      const inicio = enRato !== null && rato && enRato + duracion(t) <= rato.hasta ? enRato : buscarHueco(duracion(t), ocupados, desde, horario);
       if (inicio === null) return;
       colocadas.set(t.id, inicio);
       ocupados.push({ desde: inicio, hasta: inicio + duracion(t) });
@@ -110,10 +113,10 @@ function plan(colocadas: Map<number, number>, ids: number[]): Plan {
 
 // "Reorganizar mi día": las de hoy pendientes que no tienen hora o van atrasadas → a los huecos libres.
 // Con "rato" (el interruptor «Lo importante, a tu mejor hora» encendido), las de prioridad alta van primero ahí.
-export function reorganizar(tareas: Tarea[], hoy: string, ahora: number, rato: Rato | null = null): Plan {
+export function reorganizar(tareas: Tarea[], hoy: string, ahora: number, rato: Rato | null = null, horario: Horario = DEF): Plan {
   const ids = tareas.filter((t) => esDeHoy(t, hoy) && !hecha(t) && (inicioDe(t) === null || estaAtrasada(t, hoy, ahora))).map((t) => t.id);
   if (ids.length === 0) return { tipo: 'en-orden' };
-  const colocadas = colocarTareas(tareas, ids, redondearArriba(ahora), hoy, ahora, rato);
+  const colocadas = colocarTareas(tareas, ids, redondearArriba(ahora), hoy, ahora, rato, horario);
   const resultado = plan(colocadas, ids);
   // ¿Alguna importante ha quedado dentro del rato? Entonces se dice en el aviso
   const enRato =
@@ -126,17 +129,17 @@ export function reorganizar(tareas: Tarea[], hoy: string, ahora: number, rato: R
 }
 
 // "Planificar" (una tarea sin hora): al primer hueco libre desde ahora
-export function planificar(tareas: Tarea[], id: number, hoy: string, ahora: number): Plan {
-  return plan(colocarTareas(tareas, [id], redondearArriba(ahora), hoy, ahora), [id]);
+export function planificar(tareas: Tarea[], id: number, hoy: string, ahora: number, horario: Horario = DEF): Plan {
+  return plan(colocarTareas(tareas, [id], redondearArriba(ahora), hoy, ahora, null, horario), [id]);
 }
 
 // "Separar" dos tareas que se pisan: la segunda va al siguiente hueco libre después de la primera
-export function separar(tareas: Tarea[], primeraId: number, segundaId: number, hoy: string, ahora: number): Plan {
+export function separar(tareas: Tarea[], primeraId: number, segundaId: number, hoy: string, ahora: number, horario: Horario = DEF): Plan {
   const primera = tareas.find((t) => t.id === primeraId);
   const inicio = primera ? inicioDe(primera) : null;
   if (!primera || inicio === null) return { tipo: 'sin-hueco' };
   const desde = Math.max(redondearArriba(ahora), inicio + duracion(primera));
-  return plan(colocarTareas(tareas, [segundaId], desde, hoy, ahora), [segundaId]);
+  return plan(colocarTareas(tareas, [segundaId], desde, hoy, ahora, null, horario), [segundaId]);
 }
 
 // Lo que se envía a PATCH /api/tareas/horario (paso 7.2): todas quedan para hoy, a su hora nueva
@@ -203,7 +206,7 @@ export function carriles(tareas: Tarea[], hoy: string) {
 // ---------- Resumen del día y briefing ----------
 export interface Resumen {
   planificado: number; // minutos de las tareas de hoy que tienen hora (hechas o no)
-  libre: number; // minutos libres que quedan hoy hasta las 22:00
+  libre: number; // minutos libres que quedan hoy hasta que acaba tu día
   atrasadas: Tarea[];
   completadas: number;
   clave: Tarea[]; // las de prioridad alta que quedan por hacer
@@ -211,21 +214,21 @@ export interface Resumen {
   sinHora: Tarea[]; // las de hoy pendientes sin hora (para "Sin hora asignada")
 }
 
-export function resumenDelDia(tareas: Tarea[], hoy: string, ahora: number): Resumen {
+export function resumenDelDia(tareas: Tarea[], hoy: string, ahora: number, horario: Horario = DEF): Resumen {
   const deHoy = tareas.filter((t) => esDeHoy(t, hoy));
   const pendientes = deHoy.filter((t) => !hecha(t));
-  const desde = Math.min(Math.max(ahora, INICIO_DIA), FIN_DIA); // antes de las 8 cuenta desde las 8
+  const desde = Math.min(Math.max(ahora, horario.inicio), horario.fin); // antes de que empiece tu día, cuenta desde que empieza
   // Lo que queda ocupado desde ahora por las pendientes con hora (solo la parte que aún no ha pasado)
   const ocupado = pendientes.reduce((suma, t) => {
     const inicio = inicioDe(t);
     if (inicio === null) return suma;
     const empieza = Math.max(inicio, desde);
-    const termina = Math.min(inicio + duracion(t), FIN_DIA);
+    const termina = Math.min(inicio + duracion(t), horario.fin);
     return suma + Math.max(0, termina - empieza);
   }, 0);
   return {
     planificado: deHoy.filter((t) => inicioDe(t) !== null).reduce((suma, t) => suma + duracion(t), 0),
-    libre: Math.max(0, FIN_DIA - desde - ocupado),
+    libre: Math.max(0, horario.fin - desde - ocupado),
     atrasadas: deHoy.filter((t) => estaAtrasada(t, hoy, ahora)),
     completadas: deHoy.filter(hecha).length,
     clave: pendientes.filter((t) => t.prioridad === 'alta'),
@@ -275,7 +278,7 @@ export function loImportante(r: Resumen): { estado: EstadoNota; tareas: { id: nu
 }
 
 // ---------- Resumen del día: el hilo (paso 7.4) ----------
-// Cada tarea de hoy es un puntito en un hilo de 8:00 a 22:00, en su hora; las que no tienen hora van
+// Cada tarea de hoy es un puntito en un hilo que va de cuando empieza tu día a cuando acaba, en su hora; las que no tienen hora van
 // al final, en su zona. Cada puntito dice cómo está: hecha (se tacha), atrasada (roja), en curso
 // (borde gordo), pendiente o sin hora. "x" es la posición en % del ancho del hilo.
 export type EstadoPunto = 'hecha' | 'atrasada' | 'encurso' | 'pendiente' | 'sinhora';
@@ -289,9 +292,10 @@ export interface PuntoHilo {
 }
 
 // Las tareas con hora ocupan del 2 % al 84 % del hilo; del 88 % en adelante, las que no tienen hora
-export const posicionEnHilo = (minutos: number) => 2 + ((Math.min(Math.max(minutos, INICIO_DIA), FIN_DIA) - INICIO_DIA) / (FIN_DIA - INICIO_DIA)) * 82;
+export const posicionEnHilo = (minutos: number, horario: Horario = DEF) =>
+  2 + ((Math.min(Math.max(minutos, horario.inicio), horario.fin) - horario.inicio) / (horario.fin - horario.inicio)) * 82;
 
-export function hiloDelDia(tareas: Tarea[], hoy: string, ahora: number) {
+export function hiloDelDia(tareas: Tarea[], hoy: string, ahora: number, horario: Horario = DEF) {
   const deHoy = tareas.filter((t) => esDeHoy(t, hoy)).sort((a, b) => (inicioDe(a) ?? 9999) - (inicioDe(b) ?? 9999));
   const enCurso = (t: Tarea) => {
     const inicio = inicioDe(t);
@@ -310,14 +314,14 @@ export function hiloDelDia(tareas: Tarea[], hoy: string, ahora: number) {
             ? 'encurso'
             : 'pendiente';
     // Las sin hora se colocan desde la derecha, un poco separadas (como mucho hasta el 89 %)
-    const x = inicio === null ? Math.max(89, 95 - sinHora++ * 3) : posicionEnHilo(inicio);
+    const x = inicio === null ? Math.max(89, 95 - sinHora++ * 3) : posicionEnHilo(inicio, horario);
     return { id: t.id, titulo: t.titulo, inicio, estado, x };
   });
   const ahoraT = deHoy.find(enCurso) ?? null;
   const despues = deHoy.filter((t) => !hecha(t) && (inicioDe(t) ?? -1) > ahora).sort((a, b) => (inicioDe(a) ?? 0) - (inicioDe(b) ?? 0))[0] ?? null;
   return {
     puntos,
-    ahora: posicionEnHilo(ahora),
+    ahora: posicionEnHilo(ahora, horario),
     total: deHoy.length,
     hechas: deHoy.filter(hecha).length,
     // Lo que estás haciendo (y hasta qué hora) y lo siguiente con hora

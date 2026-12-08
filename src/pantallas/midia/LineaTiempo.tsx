@@ -1,6 +1,6 @@
 // pantallas/midia/LineaTiempo.tsx
 // La línea de tiempo de Mi día (Fase 7, paso 7.5), con el diseño elegido: "la libreta".
-//  - Una hoja de libreta de 8:00 a 22:00: margen rojo, un renglón cada media hora y las horas en el margen.
+//  - Una hoja de libreta de lo que dura tu día (tu horario, paso 10.3; antes, siempre de 8:00 a 22:00): margen rojo, un renglón cada media hora y las horas en el margen.
 //  - Cada tarea con hora es un bloque "pintado con subrayador" del color de su prioridad, a su hora y
 //    tan alto como lo que dura. Las hechas, tachadas con el trazo de Tachit; las que se te pasaron, con
 //    borde rojo discontinuo; la que estás haciendo, con el borde marcado.
@@ -13,19 +13,20 @@
 // Los cálculos (choques, carriles) están en dia.ts; aquí se dibuja y se avisa a la pantalla.
 import { useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
 import type { Tarea } from '../useTareas';
-import { FIN_DIA, INICIO_DIA, carriles, choques, duracion, esDeHoy, estaAtrasada, hecha, inicioDe } from './dia';
+import { carriles, choques, duracion, esDeHoy, estaAtrasada, hecha, inicioDe } from './dia';
 import { estiloPrioridad } from '../tareas/prioridades';
 import { textoHora } from '../tareas/pulso';
 import { PastillaIcono } from '../tareas/PastillaIcono';
 import { duraArrastrada, empezarArrastre } from './arrastre';
 import { SelloDiaLibre } from './DiaLibre';
+import { useHorario } from '../../marco/useHorario';
+import { textoFinDia } from '../../utils/horario';
 
-// 52 px por hora (como el prototipo): el día de 8:00 a 22:00 mide 728 px
+// 52 px por hora (como el prototipo): un día de 8:00 a 22:00 mide 728 px; uno completo, 1248 px
 const PX_HORA = 52;
 const PX_MIN = PX_HORA / 60;
 const PASO = 15; // al arrastrar o con el teclado, la hora se mueve de 15 en 15 minutos
 const alto = (minutos: number) => minutos * PX_MIN;
-const arriba = (minuto: number) => (minuto - INICIO_DIA) * PX_MIN;
 
 interface Props {
   tareas: Tarea[];
@@ -50,6 +51,9 @@ function Tachon() {
 
 function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar, diaLibre = false, alCrearTarea }: Props) {
   const lienzo = useRef<HTMLDivElement>(null);
+  // Tu horario: la hoja empieza cuando empieza tu día y acaba cuando acaba
+  const horario = useHorario();
+  const arriba = (minuto: number) => (minuto - horario.inicio) * PX_MIN;
   // Mientras arrastras: a qué minuto caería y cuánto dura lo que arrastras (para dibujar el hueco)
   const [destino, setDestino] = useState<{ minuto: number; dura: number } | null>(null);
 
@@ -61,12 +65,12 @@ function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar,
     return !hecha(t) && inicio <= ahora && ahora < inicio + duracion(t);
   };
 
-  // De la posición del ratón a un minuto del día (de 15 en 15, sin salirse de 8:00–22:00)
+  // De la posición del ratón a un minuto del día (de 15 en 15, sin salirse de tu horario)
   const minutoEn = (e: DragEvent, dura: number) => {
     const caja = lienzo.current!.getBoundingClientRect();
-    const crudo = INICIO_DIA + (e.clientY - caja.top) / PX_MIN - dura / 2; // el ratón, en medio del bloque
+    const crudo = horario.inicio + (e.clientY - caja.top) / PX_MIN - dura / 2; // el ratón, en medio del bloque
     const redondo = Math.round(crudo / PASO) * PASO;
-    return Math.min(Math.max(redondo, INICIO_DIA), FIN_DIA - Math.min(dura, FIN_DIA - INICIO_DIA));
+    return Math.min(Math.max(redondo, horario.inicio), horario.fin - Math.min(dura, horario.fin - horario.inicio));
   };
   const alArrastrarEncima = (e: DragEvent) => {
     e.preventDefault(); // sin esto el navegador no deja soltar aquí
@@ -95,14 +99,14 @@ function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar,
     } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       const nuevo = inicioDe(t)! + (e.key === 'ArrowUp' ? -PASO : PASO);
-      if (nuevo >= INICIO_DIA && nuevo + duracion(t) <= FIN_DIA) alMover(t.id, nuevo);
+      if (nuevo >= horario.inicio && nuevo + duracion(t) <= horario.fin) alMover(t.id, nuevo);
     }
   };
 
   const renglones = [];
-  for (let m = INICIO_DIA; m < FIN_DIA; m += 30) renglones.push(m);
+  for (let m = horario.inicio; m < horario.fin; m += 30) renglones.push(m);
   const horas = [];
-  for (let m = INICIO_DIA; m <= FIN_DIA; m += 60) horas.push(m);
+  for (let m = horario.inicio; m <= horario.fin; m += 60) horas.push(m);
 
   return (
     <section aria-labelledby="midia-linea" className="midia-carta">
@@ -117,7 +121,7 @@ function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar,
       <div
         ref={lienzo}
         className="linea-libreta"
-        style={{ height: alto(FIN_DIA - INICIO_DIA) }}
+        style={{ height: alto(horario.fin - horario.inicio) }}
         onDragOver={alArrastrarEncima}
         onDrop={alSoltar}
         onDragLeave={alSalir}
@@ -136,11 +140,11 @@ function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar,
         ))}
         {horas.map((m) => (
           <span key={m} aria-hidden="true" className="linea-hora" style={{ top: arriba(m) }}>
-            {textoHora(m).padStart(5, '0')}
+            {textoFinDia(m).padStart(5, '0')}
           </span>
         ))}
 
-        {ahora >= INICIO_DIA && ahora <= FIN_DIA && (
+        {ahora >= horario.inicio && ahora <= horario.fin && (
           <div className="linea-ahora" style={{ top: arriba(ahora) }} aria-hidden="true">
             <span>{textoHora(ahora)}</span>
           </div>

@@ -12,7 +12,8 @@
 import type { Tarea } from '../useTareas';
 import { aTextoISO, deTextoISO, esFechaValida, semanaDe, sumarDias } from '../../utils/dias';
 import { normalizar, textoDuracion } from '../tareas/frase';
-import { FIN_DIA, INICIO_DIA, buscarHueco, duracion, esDeHoy, estaAtrasada, hecha, inicioDe, redondearArriba, type Rato } from '../midia/dia';
+import { buscarHueco, duracion, esDeHoy, estaAtrasada, hecha, inicioDe, redondearArriba, type Rato } from '../midia/dia';
+import { HORARIO_POR_DEFECTO, type Horario } from '../../utils/horario';
 
 // ---------- Lo que llega del servidor ----------
 
@@ -337,17 +338,17 @@ export function mejorRato(mapa: MapaEnergia, dow: number) {
 
 // «Lo importante, a tu mejor hora» (paso 9.8): el rato de hoy al que «Reorganizar» manda las tareas importantes.
 // Es tu mejor tramo de hoy de los que aún sirven: al tramo le tiene que quedar 1 hora o más (desde "desde" y dentro del día,
-// de INICIO_DIA a FIN_DIA). Si tu mejor rato ya ha pasado, el mejor de lo que queda (pico: false). null si aún hay pocos datos
+// dentro de tu horario). Si tu mejor rato ya ha pasado, el mejor de lo que queda (pico: false). null si aún hay pocos datos
 // o si hoy no queda ninguno en el que hayas tachado algo.
 export const MIN_RATO = 60;
 
-export function ratoParaReorganizar(mapa: MapaEnergia, hoy: string, desde: number): Rato | null {
+export function ratoParaReorganizar(mapa: MapaEnergia, hoy: string, desde: number, horario: Horario = HORARIO_POR_DEFECTO): Rato | null {
   if (mapa.total < MINIMO_PARA_MAPA) return null;
   const fila = mapa.celdas[(deTextoISO(hoy).getDay() + 6) % 7];
   const pico = fila.indexOf(Math.max(...fila));
   let mejor = -1;
   fila.forEach((n, franja) => {
-    const queda = Math.min((franja + 1) * 180, FIN_DIA) - Math.max(franja * 180, desde, INICIO_DIA);
+    const queda = Math.min((franja + 1) * 180, horario.fin) - Math.max(franja * 180, desde, horario.inicio);
     if (n > 0 && queda >= MIN_RATO && (mejor < 0 || n > fila[mejor])) mejor = franja;
   });
   return mejor < 0 ? null : { desde: mejor * 180, hasta: (mejor + 1) * 180, pico: mejor === pico };
@@ -585,7 +586,7 @@ export function duracionNueva(tiempos: TiemposDeVerdad, nombres: string[], categ
 
 // ---------- La fila de arriba: «las tres preguntas» (paso 9.5, bloque 4) ----------
 // 1. «Tu semana, tarea a tarea»: cada tarea de esta semana (de lunes a domingo) es una raya en su día.
-// 2. «¿Te cabe lo de hoy?»: lo que te queda por hacer hoy contra el tiempo que queda de día (hasta FIN_DIA).
+// 2. «¿Te cabe lo de hoy?»: lo que te queda por hacer hoy contra el tiempo que queda de día (hasta que acaba tu horario).
 // 3. «Tu récord»: cuánto te falta para superar tu mejor racha (de lo que se ve en el historial: los últimos 2 meses).
 
 export type EstadoRaya = 'hecha' | 'atrasada' | 'hoy' | 'pendiente';
@@ -652,15 +653,15 @@ export interface CabeHoy {
   quedan: number; // tareas de hoy sin tachar
   quedaMin: number; // lo que duran
   hechoMin: number; // lo que duran las que ya has tachado hoy
-  diaMin: number; // lo que queda de día (desde ahora, o desde INICIO_DIA si aún no ha empezado, hasta FIN_DIA)
+  diaMin: number; // lo que queda de día (desde ahora, o desde que empieza tu día si aún no ha empezado, hasta que acaba)
   cabe: boolean;
 }
 
-export function cabeHoy(tareas: Tarea[], hoy: string, ahora: number): CabeHoy {
+export function cabeHoy(tareas: Tarea[], hoy: string, ahora: number, horario: Horario = HORARIO_POR_DEFECTO): CabeHoy {
   const deHoy = tareas.filter((t) => esDeHoy(t, hoy));
   const pendientes = deHoy.filter((t) => !hecha(t));
   const quedaMin = pendientes.reduce((suma, t) => suma + duracion(t), 0);
-  const diaMin = Math.max(0, FIN_DIA - Math.max(ahora, INICIO_DIA));
+  const diaMin = Math.max(0, horario.fin - Math.max(ahora, horario.inicio));
   return {
     quedan: pendientes.length,
     quedaMin,
@@ -789,7 +790,7 @@ export function fraseRecibo(r: Recibo) {
 }
 
 // El primer rato libre de 20 minutos: hoy desde ahora o, si hoy ya no queda, mañana desde el principio del día
-export function huecoVale(tareas: Tarea[], hoy: string, ahora: number): { dia: string; inicio: number } | null {
+export function huecoVale(tareas: Tarea[], hoy: string, ahora: number, horario: Horario = HORARIO_POR_DEFECTO): { dia: string; inicio: number } | null {
   const libreEn = (dia: string, desde: number) => {
     const ocupados = tareas
       .filter((t) => t.fecha_limite?.slice(0, 10) === dia && !hecha(t))
@@ -797,12 +798,12 @@ export function huecoVale(tareas: Tarea[], hoy: string, ahora: number): { dia: s
         const inicio = inicioDe(t);
         return inicio !== null ? [{ desde: inicio, hasta: inicio + duracion(t) }] : [];
       });
-    return buscarHueco(VALE_MIN, ocupados, desde);
+    return buscarHueco(VALE_MIN, ocupados, desde, horario);
   };
-  const hoyLibre = libreEn(hoy, redondearArriba(Math.max(ahora, INICIO_DIA)));
+  const hoyLibre = libreEn(hoy, redondearArriba(Math.max(ahora, horario.inicio)));
   if (hoyLibre !== null) return { dia: hoy, inicio: hoyLibre };
   const manana = sumarDias(hoy, 1);
-  const mananaLibre = libreEn(manana, INICIO_DIA);
+  const mananaLibre = libreEn(manana, horario.inicio);
   return mananaLibre !== null ? { dia: manana, inicio: mananaLibre } : null;
 }
 

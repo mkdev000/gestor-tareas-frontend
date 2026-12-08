@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTareas } from './useTareas';
 import { useRitmo } from './ritmo/useRitmo';
 import { useAjustesRitmo } from './ritmo/useAjustesRitmo';
+import { useHorario } from '../marco/useHorario';
 import {
   MINIMO_PARA_MAPA,
   cabeHoy,
@@ -66,6 +67,8 @@ function MiRitmo() {
   const { tareas, categorias, error: errorTareas, alCambiar } = useTareas();
   const { historial, error } = useRitmo();
   const { energia, tiempos: usarTiempos } = useAjustesRitmo();
+  // Tu horario (paso 10.3): «¿Te cabe lo de hoy?», el hueco del vale y «Reorganizar» cuentan dentro de tu día
+  const horario = useHorario();
   const [aviso, setAviso] = useState<DatosAviso | null>(null);
   const cerrarAviso = useCallback(() => setAviso(null), []);
   const [ocupadas, setOcupadas] = useState<number[]>([]);
@@ -106,7 +109,7 @@ function MiRitmo() {
   const conTiempo = tareas.filter((t) => t.estado === 'completada' && t.minutos_reales).length;
   const tiempos = useMemo(() => tiemposDeVerdad(tareas), [tareas]);
   const semana = useMemo(() => semanaDeTareas(tareas, hoy, ahora), [tareas, hoy, ahora]);
-  const cabe = useMemo(() => cabeHoy(tareas, hoy, ahora), [tareas, hoy, ahora]);
+  const cabe = useMemo(() => cabeHoy(tareas, hoy, ahora, horario), [tareas, hoy, ahora, horario]);
   const recibo = useMemo(() => reciboTiempo(tareas, hoy), [tareas, hoy]);
 
   // «Cierre de semana» (paso 9.6): la semana de hoy (de lunes a domingo), lo que tachaste y lo que te queda
@@ -146,8 +149,8 @@ function MiRitmo() {
   const olvidada = recibo.olvidada;
   // (si ya tienes algo de esa categoría pendiente para hoy o mañana, no se ofrece)
   const hueco = useMemo(
-    () => (olvidada && olvidada.id !== null && !tienePlanDe(tareas, olvidada.id, hoy) ? huecoVale(tareas, hoy, ahora) : null),
-    [olvidada, tareas, hoy, ahora],
+    () => (olvidada && olvidada.id !== null && !tienePlanDe(tareas, olvidada.id, hoy) ? huecoVale(tareas, hoy, ahora, horario) : null),
+    [olvidada, tareas, hoy, ahora, horario],
   );
   const alGuardarVale = async () => {
     if (guardandoVale || !olvidada || olvidada.id === null || !hueco) return;
@@ -202,8 +205,8 @@ function MiRitmo() {
     setReorganizando(true);
     try {
       const minuto = minutosAhora();
-      const rato = energia.activo && datos ? ratoParaReorganizar(datos.mapa, hoy, redondearArriba(minuto)) : null;
-      const plan = reorganizar(tareas, hoy, minuto, rato);
+      const rato = energia.activo && datos ? ratoParaReorganizar(datos.mapa, hoy, redondearArriba(minuto), horario) : null;
+      const plan = reorganizar(tareas, hoy, minuto, rato, horario);
       if (plan.tipo === 'en-orden') setAviso({ titulo: 'Nada que recolocar', texto: 'Para que te quepa, pasa alguna tarea a mañana.' });
       else if (plan.tipo === 'sin-hueco') setAviso({ titulo: 'No queda hueco hoy', texto: 'Mueve alguna tarea a mañana.' });
       else {

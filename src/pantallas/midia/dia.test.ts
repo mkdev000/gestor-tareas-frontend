@@ -438,3 +438,34 @@ describe('día libre (paso 7.8)', () => {
     expect(plan.tipo === 'colocadas' && plan.colocadas.get(regalo.id)).toBe(h('11:45'));
   });
 });
+
+describe('tu horario (paso 10.3)', () => {
+  const madrugador = { inicio: h('06:00'), fin: h('14:00') };
+  const completo = { inicio: 0, fin: 24 * 60 };
+
+  it('los huecos libres empiezan y acaban con tu día', () => {
+    expect(buscarHueco(30, [], h('05:00'), madrugador)).toBe(h('06:00')); // antes de empezar, cuando empieza
+    expect(buscarHueco(60, [], h('13:15'), madrugador)).toBeNull(); // a las 14:00 se acaba
+    expect(buscarHueco(30, [], h('23:00'), completo)).toBe(h('23:00')); // «Día completo»: hasta las 24:00
+    expect(buscarHueco(30, [], h('23:45'), completo)).toBeNull();
+  });
+
+  it('«Reorganizar» no coloca nada fuera de tu día', () => {
+    const pan = tarea({ titulo: 'Comprar pan' });
+    expect(reorganizar([pan], HOY, h('13:50'), null, madrugador).tipo).toBe('sin-hueco');
+    const plan = reorganizar([pan], HOY, h('05:10'), null, madrugador);
+    expect(plan.tipo === 'colocadas' && plan.colocadas.get(pan.id)).toBe(h('06:00'));
+  });
+
+  it('el tiempo libre se cuenta hasta que acaba tu día', () => {
+    expect(resumenDelDia([], HOY, h('10:00'), madrugador).libre).toBe(4 * 60);
+    expect(resumenDelDia([], HOY, h('15:00'), madrugador).libre).toBe(0);
+    expect(resumenDelDia([], HOY, h('00:00'), completo).libre).toBe(24 * 60);
+  });
+
+  it('el hilo va de cuando empieza tu día a cuando acaba', () => {
+    const banco = tarea({ hora_limite: '10:00:00' });
+    expect(hiloDelDia([banco], HOY, h('06:00'), madrugador).ahora).toBe(2); // al principio del hilo
+    expect(hiloDelDia([banco], HOY, h('06:00'), madrugador).puntos[0].x).toBe(2 + 0.5 * 82); // las 10, a mitad de 6 a 14
+  });
+});

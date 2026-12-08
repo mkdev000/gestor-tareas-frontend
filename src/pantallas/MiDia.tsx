@@ -33,6 +33,7 @@ import {
 } from './midia/dia';
 import { useRitmo } from './ritmo/useRitmo';
 import { useAjustesRitmo } from './ritmo/useAjustesRitmo';
+import { useHorario } from '../marco/useHorario';
 import { fraseRato, mapaEnergia, ratoParaReorganizar, tachadasDe } from './ritmo/ritmo';
 import { alternarCompletada, cambiarHorario } from './tareas/guardar';
 import { horaConCeros } from './tareas/frase';
@@ -68,6 +69,8 @@ function MiDia() {
   const { energia } = useAjustesRitmo();
   const { historial } = useRitmo();
   const mapa = useMemo(() => (historial ? mapaEnergia(tachadasDe(historial.eventos)) : null), [historial]);
+  // Tu horario (paso 10.3): los huecos libres, el resumen y «Reorganizar» solo cuentan dentro de tu día
+  const horario = useHorario();
 
   // La hora avanza cada minuto: así las atrasadas y el tiempo libre se recalculan solos
   useEffect(() => {
@@ -83,7 +86,7 @@ function MiDia() {
   const cerrarAviso = useCallback(() => setAviso(null), []);
 
   const hoy = hoyISO();
-  const resumen = resumenDelDia(tareas, hoy, ahora);
+  const resumen = resumenDelDia(tareas, hoy, ahora, horario);
   const nombre = localStorage.getItem('nombre') || '';
   // Día libre: hoy no tienes ninguna tarea. Solo cuando ya han llegado las tareas (si no, mientras
   // cargan se vería el sello un momento aunque tengas tareas)
@@ -91,11 +94,11 @@ function MiDia() {
   const proximas = diaLibre ? proximasTareas(tareas, hoy) : [];
   const { titular, detalle } = textoBriefing(resumen, nombre, ahora, diaLibre);
   const nota = loImportante(resumen);
-  const hilo = hiloDelDia(tareas, hoy, ahora);
+  const hilo = hiloDelDia(tareas, hoy, ahora, horario);
   // Para cada nota suelta, la hora a la que la pondría su botón (lo mismo que hará al pulsarlo)
   const huecos = new Map(
     resumen.sinHora.map((t) => {
-      const plan = planificar(tareas, t.id, hoy, ahora);
+      const plan = planificar(tareas, t.id, hoy, ahora, horario);
       return [t.id, plan.tipo === 'colocadas' ? (plan.colocadas.get(t.id) ?? null) : null] as const;
     }),
   );
@@ -135,8 +138,8 @@ function MiDia() {
     const empiezo = Date.now();
     setEstadoReorg('trabajando');
     const minuto = minutosAhora();
-    const rato = energia.activo && mapa ? ratoParaReorganizar(mapa, hoy, redondearArriba(minuto)) : null;
-    const plan = reorganizar(tareas, hoy, minuto, rato);
+    const rato = energia.activo && mapa ? ratoParaReorganizar(mapa, hoy, redondearArriba(minuto), horario) : null;
+    const plan = reorganizar(tareas, hoy, minuto, rato, horario);
     let aviso: DatosAviso | null = null;
     let bien = true;
     if (plan.tipo === 'en-orden') aviso = { titulo: 'Tu día ya está en orden', texto: 'No hay tareas atrasadas ni sin hora.' };
@@ -165,7 +168,7 @@ function MiDia() {
 
   const alPlanificar = async (t: Tarea) => {
     if (planificando !== null) return;
-    const plan = planificar(tareas, t.id, hoy, ahora); // la misma hora que dice el botón
+    const plan = planificar(tareas, t.id, hoy, ahora, horario); // la misma hora que dice el botón
     if (plan.tipo !== 'colocadas')
       return setAviso({
         titulo: 'No queda hueco hoy',
@@ -201,7 +204,7 @@ function MiDia() {
 
   // "Separar" (notita de se pisan): la segunda va justo después de la primera, al siguiente hueco libre
   const alSeparar = async (primeraId: number, segundaId: number) => {
-    const plan = separar(tareas, primeraId, segundaId, hoy, ahora);
+    const plan = separar(tareas, primeraId, segundaId, hoy, ahora, horario);
     if (plan.tipo !== 'colocadas') return setAviso({ titulo: 'No queda hueco hoy', texto: 'Prueba a mover una de las dos a mañana.' });
     const segunda = tareas.find((t) => t.id === segundaId);
     if (await guardarPlan(plan))
@@ -214,7 +217,7 @@ function MiDia() {
     if (resumen.atrasadas.length !== 1) return alReorganizar();
     const t = resumen.atrasadas[0];
     if (planificando !== null) return;
-    const plan = planificar(tareas, t.id, hoy, ahora);
+    const plan = planificar(tareas, t.id, hoy, ahora, horario);
     if (plan.tipo !== 'colocadas')
       return setAviso({
         titulo: 'No queda hueco hoy',
@@ -236,7 +239,7 @@ function MiDia() {
   const alTraer = async (id: number) => {
     if (planificando !== null) return;
     const t = tareas.find((x) => x.id === id);
-    const plan = planificar(tareas, id, hoy, ahora);
+    const plan = planificar(tareas, id, hoy, ahora, horario);
     if (!t || plan.tipo !== 'colocadas') return setAviso({ titulo: 'No queda hueco hoy', texto: 'Prueba con otra más corta.' });
     setPlanificando(id);
     if (await guardarPlan(plan)) setAviso({ titulo: 'Tarea traída a hoy', texto: `«${t.titulo}» ahora es hoy a las ${textoHora(plan.colocadas.get(id)!)}.` });

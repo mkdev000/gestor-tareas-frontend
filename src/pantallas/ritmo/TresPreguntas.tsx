@@ -8,7 +8,9 @@
 // Los cálculos están en ritmo.ts; aquí solo se dibuja.
 import TarjetaRitmo from './TarjetaRitmo';
 import { textoDia, textoDuracion } from '../tareas/frase';
-import { FIN_DIA, INICIO_DIA, textoHora } from '../tareas/pulso';
+import { textoHora } from '../tareas/pulso';
+import { useHorario } from '../../marco/useHorario';
+import { textoFinDia } from '../../utils/horario';
 import { fraseCabe, fraseRecord, fraseSemana, type CabeHoy, type PuntoRacha, type RachaAmable, type RecordRacha, type SemanaTareas } from './ritmo';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -36,6 +38,7 @@ interface Props {
 }
 
 function TresPreguntas({ semana, cabe, ahora, record, racha, cadena, hoy, irATarea, reorganizar }: Props) {
+  const horario = useHorario(); // «fin del día»: cuando acaba tu horario
   const fCabe = fraseCabe(cabe);
   const faltan = record.anterior > record.actual ? Math.min(MAX_PUNTOS_FALTAN, record.anterior - record.actual + 1) : 0;
   const descansoUsado = racha.semana.some((d) => d.estado === 'descanso');
@@ -128,8 +131,8 @@ function TresPreguntas({ semana, cabe, ahora, record, racha, cadena, hoy, irATar
             <span style={{ width: `${cabe.diaMin ? Math.min(100, Math.round((cabe.quedaMin / cabe.diaMin) * 100)) : 100}%` }} />
           </div>
           <div className="ritmo-marcas">
-            <span>ahora · {textoHora(Math.min(Math.max(ahora, INICIO_DIA), FIN_DIA))}</span>
-            <span>fin del día · {textoHora(FIN_DIA)}</span>
+            <span>ahora · {textoHora(Math.min(Math.max(ahora, horario.inicio), horario.fin))}</span>
+            <span>fin del día · {textoFinDia(horario.fin)}</span>
           </div>
         </div>
         <p className="ritmo-pregunta-sub">
