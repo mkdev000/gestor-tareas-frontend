@@ -9,7 +9,7 @@
 //  - traer el tema que elegiste en tu cuenta
 //  - pedir los datos de las barras (anillo, categorías) y pasárselos a cada una
 //  - pedir tu historial de Mi ritmo UNA vez y compartirlo con todas las pantallas (paso 9.9): de ahí sale la racha
-//  - pedir tu horario (a qué hora empieza y acaba tu día) UNA vez y compartirlo con todas las pantallas (paso 10.3)
+//  - pedir tus ajustes (tu horario, los interruptores de Mi ritmo, tu nombre...) UNA vez y compartirlos con todas las pantallas (pasos 10.3 y 10.4.1)
 //  - enseñar el aviso de bienvenida al entrar ("Sesión iniciada", "Cuenta creada con Google"...)
 //  - «Hoy es un día especial» (paso 7.7): si hoy hay una tarea con tarta, el confeti y su tarjeta
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -24,7 +24,7 @@ import DiaEspecial from './DiaEspecial';
 import ConmutadorVista from '../pantallas/calendario/ConmutadorVista';
 import { useResumenBarra } from './useResumenBarra';
 import { ContextoRitmo, useCargarRitmo } from '../pantallas/ritmo/useRitmo';
-import { ContextoHorario, useCargarHorario } from './useHorario';
+import { ContextoAjustes, useCargarAjustes } from './useAjustes';
 import { rachaAmable, tachadasDe, ultimos7Dias } from '../pantallas/ritmo/ritmo';
 import { hoyISO } from '../utils/dias';
 
@@ -47,8 +47,8 @@ function MarcoApp() {
   const resumen = useResumenBarra();
   // Tu historial (para la racha del menú y para las pantallas que lo usan) y la racha amable, la misma que en Mi ritmo
   const ritmo = useCargarRitmo();
-  // Tu horario: lo usan Mi día y Mi ritmo
-  const horario = useCargarHorario();
+  // Tus ajustes: tu horario (Mi día y Mi ritmo), los interruptores de Mi ritmo y lo de la pantalla de Ajustes
+  const ajustes = useCargarAjustes();
   const racha = useMemo(() => {
     if (!ritmo.historial) return null;
     const hoy = hoyISO();
@@ -92,7 +92,7 @@ function MarcoApp() {
 
   return (
     <ContextoRitmo.Provider value={ritmo}>
-      <ContextoHorario.Provider value={horario}>
+      <ContextoAjustes.Provider value={ajustes}>
         <div className="flex min-h-screen bg-tachit-fondo font-jakarta text-[#0f1f2e]">
           {/* Web: la barra lateral */}
           <div className="hidden lg:block">
@@ -133,7 +133,7 @@ function MarcoApp() {
           {/* "Ver en el calendario" lleva a ese día (el Calendario lo usará cuando se rehaga en la Fase 8) */}
           <DiaEspecial especial={resumen.especial} alVerCalendario={(dia) => navigate('/calendario', { state: { dia } })} />
         </div>
-      </ContextoHorario.Provider>
+      </ContextoAjustes.Provider>
     </ContextoRitmo.Provider>
   );
 }
