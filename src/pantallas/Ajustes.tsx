@@ -1,13 +1,29 @@
 // pantallas/Ajustes.tsx
-// Pantalla de Ajustes. De momento solo tiene la tarjeta "Tema" (paso 4.2); el resto de Ajustes llega en la Fase 10.
-// La sesión y el tema de tu cuenta ya los comprueba el marco (marco/RutaProtegida.tsx y marco/MarcoApp.tsx).
+// Pantalla de Ajustes (Fase 10), como en el prototipo: tarjetas en 2 columnas en la web (1 en el móvil).
+//  - Tema (paso 4.2) y Tu horario ocupan todo el ancho
+//  - Mi ritmo (paso 10.4.2)
+// Las demás tarjetas llegan en los siguientes pasos (categorías, cuenta y seguridad, datos, borrar la cuenta).
+// La sesión y tus ajustes ya los pide el marco (marco/RutaProtegida.tsx y marco/MarcoApp.tsx).
 // El título "Ajustes" lo pone el marco (cabecera en la web, título grande en el móvil).
+import { useCallback, useState } from 'react';
+import AvisoFlotante, { type DatosAviso } from '../componentes/base/AvisoFlotante';
 import SelectorTema from '../tema/SelectorTema';
+import TarjetaHorario from './ajustes/TarjetaHorario';
+import TarjetaMiRitmo from './ajustes/TarjetaMiRitmo';
 
 function Ajustes() {
+  // Un solo aviso para toda la pantalla: si cambias dos cosas seguidas, el nuevo sustituye al anterior
+  const [aviso, setAviso] = useState<DatosAviso | null>(null);
+  const cerrarAviso = useCallback(() => setAviso(null), []);
+
   return (
-    <div className="flex max-w-[1100px] flex-col gap-4">
-      <SelectorTema />
+    <div className="grid max-w-[1100px] grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <SelectorTema />
+      </div>
+      <TarjetaHorario avisar={setAviso} />
+      <TarjetaMiRitmo avisar={setAviso} />
+      {aviso && <AvisoFlotante aviso={aviso} alCerrar={cerrarAviso} />}
     </div>
   );
 }
