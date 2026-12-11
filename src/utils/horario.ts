@@ -32,3 +32,16 @@ export function horarioDeAjustes(datos: unknown): Horario {
   if (dia_fin - dia_inicio < DIA_MINIMO) return HORARIO_POR_DEFECTO;
   return { inicio: dia_inicio, fin: dia_fin };
 }
+
+// ---- La regla de «Tu horario» (Ajustes, paso 10.4) ----
+export interface Horas {
+  ini: number;
+  fin: number;
+}
+
+// Mueve una de las dos horas (la de empezar o la de acabar) a «minutos», redondeando a la hora en punto
+// y sin romper las reglas: de 0 a 24 h y al menos 2 horas de día (si no cabe, se queda en el límite)
+export function moverHora({ ini, fin }: Horas, cual: 'ini' | 'fin', minutos: number): Horas {
+  const redondo = Math.round(minutos / 60) * 60;
+  return cual === 'ini' ? { ini: Math.max(0, Math.min(redondo, fin - DIA_MINIMO)), fin } : { ini, fin: Math.min(24 * 60, Math.max(redondo, ini + DIA_MINIMO)) };
+}
