@@ -9,7 +9,7 @@
 // Las mismas reglas que el servidor: horas en punto y al menos 2 horas de día.
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { DatosAviso } from '../../componentes/base/AvisoFlotante';
-import Panel from '../../componentes/base/Panel';
+import CajaAjustes from './CajaAjustes';
 import { useAjustes } from '../../marco/useAjustes';
 import { moverHora, textoFinDia, type Horas } from '../../utils/horario';
 
@@ -108,7 +108,7 @@ function TarjetaHorario({ avisar }: { avisar: (aviso: DatosAviso) => void }) {
   );
 
   return (
-    <Panel titulo="Tu horario" subtitulo="Mi día, «Reorganizar» y «¿Te cabe lo de hoy?» usan estas horas." className="lg:col-span-2">
+    <CajaAjustes titulo="Tu horario" subtitulo="Mi día, «Reorganizar» y «¿Te cabe lo de hoy?» usan estas horas." className="lg:col-span-2">
       {/* La regla: touch-none para que, al arrastrar con el dedo, no se mueva la página */}
       <div
         ref={regla}
@@ -175,7 +175,7 @@ function TarjetaHorario({ avisar }: { avisar: (aviso: DatosAviso) => void }) {
           Tu día · {Math.round((hasta - desde) / HORA)} h
         </span>
       </div>
-    </Panel>
+    </CajaAjustes>
   );
 }
 

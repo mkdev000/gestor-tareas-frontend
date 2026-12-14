@@ -4,7 +4,7 @@
 // allí sale cambiado, y al revés (los dos leen tus ajustes compartidos, paso 10.4.1).
 import type { DatosAviso } from '../../componentes/base/AvisoFlotante';
 import Interruptor from '../../componentes/base/Interruptor';
-import Panel from '../../componentes/base/Panel';
+import CajaAjustes from './CajaAjustes';
 import { useAjustesRitmo, type Interruptor as DatosInterruptor } from '../ritmo/useAjustesRitmo';
 
 interface Fila {
@@ -40,7 +40,7 @@ function TarjetaMiRitmo({ avisar }: { avisar: (aviso: DatosAviso) => void }) {
   };
 
   return (
-    <Panel titulo="Mi ritmo" subtitulo="También están en Mi ritmo.">
+    <CajaAjustes titulo="Mi ritmo" subtitulo="También están en Mi ritmo.">
       {filas.map((fila) => (
         <div key={fila.titulo} className="flex items-center gap-3">
           <div className="grow">
@@ -55,7 +55,7 @@ function TarjetaMiRitmo({ avisar }: { avisar: (aviso: DatosAviso) => void }) {
           />
         </div>
       ))}
-    </Panel>
+    </CajaAjustes>
   );
 }
 
