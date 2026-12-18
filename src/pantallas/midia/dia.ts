@@ -6,6 +6,7 @@
 //  - qué tareas se pisan y cómo ponerlas lado a lado en la línea de tiempo (carriles)
 //  - el resumen del día y el texto del briefing
 //  - el día libre (paso 7.8): si hoy no tienes nada y qué tareas de los próximos días puedes adelantar
+//  - las tareas de hoy que quedan fuera de tu horario (paso 10.4.6)
 // Son "funciones puras": reciben las tareas, el día y la hora, y devuelven un resultado.
 // No piden nada al servidor ni tocan la pantalla, por eso se pueden probar solas (dia.test.ts).
 import type { Tarea } from '../useTareas';
@@ -33,6 +34,22 @@ export const duracion = (t: Tarea) => t.duracion_min ?? 30;
 export const hecha = (t: Tarea) => t.estado === 'completada';
 export const inicioDe = (t: Tarea) => minutosDe(t.hora_limite);
 export const esDeHoy = (t: Tarea, hoy: string) => t.fecha_limite?.slice(0, 10) === hoy;
+
+// ---------- Fuera de tu horario (paso 10.4.6) ----------
+// Una tarea de hoy con hora está FUERA si empieza antes de que empiece tu día o cuando tu día ya ha acabado.
+// Esas no se dibujan en la hoja de la libreta: salen en una pestaña encima (antes) o debajo (después).
+export function estaFuera(t: Tarea, hoy: string, horario: Horario = DEF) {
+  const inicio = inicioDe(t);
+  return esDeHoy(t, hoy) && inicio !== null && (inicio < horario.inicio || inicio >= horario.fin);
+}
+
+export function fueraDeHorario(tareas: Tarea[], hoy: string, horario: Horario = DEF) {
+  const fuera = tareas.filter((t) => estaFuera(t, hoy, horario)).sort((a, b) => inicioDe(a)! - inicioDe(b)!);
+  return {
+    antes: fuera.filter((t) => inicioDe(t)! < horario.inicio),
+    despues: fuera.filter((t) => inicioDe(t)! >= horario.fin),
+  };
+}
 
 // Atrasada: es de hoy, no está hecha y su hora de terminar ya ha pasado
 export function estaAtrasada(t: Tarea, hoy: string, ahora: number) {

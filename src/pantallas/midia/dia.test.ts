@@ -11,6 +11,8 @@ import {
   colocarTareas,
   esDiaLibre,
   estaAtrasada,
+  estaFuera,
+  fueraDeHorario,
   fraseDelDia,
   hiloDelDia,
   loImportante,
@@ -467,5 +469,34 @@ describe('tu horario (paso 10.3)', () => {
     const banco = tarea({ hora_limite: '10:00:00' });
     expect(hiloDelDia([banco], HOY, h('06:00'), madrugador).ahora).toBe(2); // al principio del hilo
     expect(hiloDelDia([banco], HOY, h('06:00'), madrugador).puntos[0].x).toBe(2 + 0.5 * 82); // las 10, a mitad de 6 a 14
+  });
+});
+
+describe('tareas fuera de tu horario (paso 10.4.6)', () => {
+  const nueveACinco = { inicio: h('9:00'), fin: h('17:00') };
+
+  it('fuera = empieza antes de tu día o cuando ya ha acabado; dentro, aunque acabe tarde', () => {
+    expect(estaFuera(tarea({ hora_limite: '07:00:00' }), HOY, nueveACinco)).toBe(true);
+    expect(estaFuera(tarea({ hora_limite: '09:00:00' }), HOY, nueveACinco)).toBe(false); // justo al empezar: dentro
+    expect(estaFuera(tarea({ hora_limite: '16:30:00', duracion_min: 90 }), HOY, nueveACinco)).toBe(false); // se pasa, pero empieza dentro
+    expect(estaFuera(tarea({ hora_limite: '17:00:00' }), HOY, nueveACinco)).toBe(true); // justo al acabar: fuera
+    expect(estaFuera(tarea(), HOY, nueveACinco)).toBe(false); // sin hora: nunca
+    expect(estaFuera(tarea({ hora_limite: '07:00:00', fecha_limite: '2026-11-06' }), HOY, nueveACinco)).toBe(false); // de otro día: no
+  });
+
+  it('se reparten en antes y después, ordenadas por hora', () => {
+    const cena = tarea({ titulo: 'Cena', hora_limite: '21:00:00' });
+    const correr = tarea({ titulo: 'Correr', hora_limite: '07:00:00' });
+    const pan = tarea({ titulo: 'Comprar pan', hora_limite: '10:00:00' });
+    const basura = tarea({ titulo: 'Basura', hora_limite: '18:30:00' });
+    const { antes, despues } = fueraDeHorario([cena, correr, pan, basura], HOY, nueveACinco);
+    expect(antes.map((t) => t.titulo)).toEqual(['Correr']);
+    expect(despues.map((t) => t.titulo)).toEqual(['Basura', 'Cena']);
+  });
+
+  it('con el día completo (0:00–24:00) nunca hay nada fuera', () => {
+    const { antes, despues } = fueraDeHorario([tarea({ hora_limite: '00:00:00' }), tarea({ hora_limite: '23:45:00' })], HOY, { inicio: 0, fin: 1440 });
+    expect(antes).toEqual([]);
+    expect(despues).toEqual([]);
   });
 });
