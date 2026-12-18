@@ -5470,6 +5470,46 @@ button.menu-opcion:active .menu-flecha {
   font-variant-numeric: tabular-nums;
 }
 /* La notita de «se pisan», pegada justo encima de donde coinciden */
+/* Paso 10.4.6: la pestaña tipo pósit con las tareas que quedan fuera de tu horario (encima o debajo de la hoja) */
+.linea-fuera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: fit-content;
+  max-width: calc(100% - 78px);
+  min-height: 28px;
+  margin: 0 10px 8px 68px;
+  padding: 3px 10px;
+  border: 1px solid #f2d48a;
+  border-radius: 8px;
+  background: #fff8e6;
+  box-shadow: 0 2px 6px rgba(122, 83, 0, 0.12);
+  color: #7a5300;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.linea-fuera-abajo {
+  margin: 8px 10px 0 68px;
+}
+.linea-fuera-tarea {
+  margin: -2px -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tachit-acento-fuerte);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.linea-fuera-tarea:hover {
+  background: #ffeec2;
+}
+.linea-fuera-tarea:focus-visible {
+  outline: 2px solid var(--tachit-acento-fuerte);
+  outline-offset: 1px;
+}
 .linea-pisa {
   position: absolute;
   right: 12px;

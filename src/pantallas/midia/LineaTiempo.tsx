@@ -10,10 +10,13 @@
 //    marca con "→ 17:30". Con el teclado: Tab hasta el bloque y Alt + flecha arriba/abajo (15 min).
 //  - Si dos tareas se pisan, una notita amarilla lo dice con el botón "Separar".
 //  - Día libre (paso 7.8): si hoy no tienes nada, el sello «Día libre» con su bocadillo para crear una tarea.
+//  - Fuera de tu horario (paso 10.4.6, idea A): las tareas que empiezan antes de tu día o cuando ya ha acabado
+//    no se dibujan en la hoja: salen en una pestaña tipo pósit justo encima (antes) o justo debajo (después).
+//    Al pulsar una, se abre. Si una empieza dentro pero acaba después, su bloque se corta al final de la hoja.
 // Los cálculos (choques, carriles) están en dia.ts; aquí se dibuja y se avisa a la pantalla.
 import { useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
 import type { Tarea } from '../useTareas';
-import { carriles, choques, duracion, esDeHoy, estaAtrasada, hecha, inicioDe } from './dia';
+import { carriles, choques, duracion, esDeHoy, estaAtrasada, estaFuera, fueraDeHorario, hecha, inicioDe } from './dia';
 import { estiloPrioridad } from '../tareas/prioridades';
 import { textoHora } from '../tareas/pulso';
 import { PastillaIcono } from '../tareas/PastillaIcono';
@@ -49,6 +52,21 @@ function Tachon() {
   );
 }
 
+// La pestaña tipo pósit con las tareas que quedan fuera de tu horario (si no hay ninguna, no sale)
+function PestanaFuera({ tareas, texto, alAbrir, abajo = false }: { tareas: Tarea[]; texto: string; alAbrir: (id: number) => void; abajo?: boolean }) {
+  if (tareas.length === 0) return null;
+  return (
+    <div role="note" className={abajo ? 'linea-fuera linea-fuera-abajo' : 'linea-fuera'}>
+      <span>{texto}</span>
+      {tareas.map((t) => (
+        <button key={t.id} type="button" className="linea-fuera-tarea" title="Haz clic para abrir la tarea" onClick={() => alAbrir(t.id)}>
+          {t.titulo} · {textoHora(inicioDe(t)!)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar, diaLibre = false, alCrearTarea }: Props) {
   const lienzo = useRef<HTMLDivElement>(null);
   // Tu horario: la hoja empieza cuando empieza tu día y acaba cuando acaba
@@ -57,9 +75,12 @@ function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar,
   // Mientras arrastras: a qué minuto caería y cuánto dura lo que arrastras (para dibujar el hueco)
   const [destino, setDestino] = useState<{ minuto: number; dura: number } | null>(null);
 
-  const conHora = tareas.filter((t) => esDeHoy(t, hoy) && inicioDe(t) !== null);
-  const lados = carriles(tareas, hoy);
-  const pisan = choques(tareas, hoy);
+  // Las que caen fuera de tu horario van a las pestañas; en la hoja (bloques, carriles y «se pisan») solo las de dentro
+  const fuera = fueraDeHorario(tareas, hoy, horario);
+  const enLaHoja = tareas.filter((t) => !estaFuera(t, hoy, horario));
+  const conHora = enLaHoja.filter((t) => esDeHoy(t, hoy) && inicioDe(t) !== null);
+  const lados = carriles(enLaHoja, hoy);
+  const pisan = choques(enLaHoja, hoy);
   const enCurso = (t: Tarea) => {
     const inicio = inicioDe(t)!;
     return !hecha(t) && inicio <= ahora && ahora < inicio + duracion(t);
@@ -118,6 +139,7 @@ function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar,
           Arrastra un bloque para moverlo · haz clic para abrirlo
         </p>
       </div>
+      <PestanaFuera tareas={fuera.antes} texto={`↑ Antes de las ${textoHora(horario.inicio)}:`} alAbrir={alAbrir} />
       <div
         ref={lienzo}
         className="linea-libreta"
@@ -172,7 +194,7 @@ function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar,
           const estilo = {
             '--c': p.color,
             top: arriba(inicio),
-            height: Math.max(alto(dura), 18) - 2,
+            height: Math.max(alto(Math.min(dura, horario.fin - inicio)), 18) - 2, // si se pasa del final de tu día, se corta ahí
             ...(lado && lado.n > 1
               ? { left: `calc(12px + (100% - 22px) * ${lado.i} / ${lado.n})`, right: 'auto', width: `calc((100% - 22px) / ${lado.n} - 6px)` }
               : {}),
@@ -232,6 +254,7 @@ function LineaTiempo({ tareas, hoy, ahora, alAbrir, alMover, alCrear, alSeparar,
           </div>
         ))}
       </div>
+      <PestanaFuera tareas={fuera.despues} texto={`↓ Después de las ${textoFinDia(horario.fin)}:`} alAbrir={alAbrir} abajo />
     </section>
   );
 }
