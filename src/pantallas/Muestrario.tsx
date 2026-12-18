@@ -17,7 +17,7 @@ import { TEMAS } from '../tema/temas';
 // Colores de categoría y de prioridad del prototipo
 const CATEGORIAS = [
   { nombre: 'Trabajo', color: '#17699e' },
-  { nombre: 'iLerna', color: '#6d4fc9' },
+  { nombre: 'Estudio', color: '#6d4fc9' },
   { nombre: 'Casa', color: '#1b7a50' },
   { nombre: 'Compras', color: '#9a5b00' },
   { nombre: 'Salud', color: '#b83a70' },

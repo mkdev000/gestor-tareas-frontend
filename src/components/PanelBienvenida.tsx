@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import LogoTachit from './LogoTachit';
 
 const VENTAJAS = [
-  { titulo: 'Captura en lenguaje natural', texto: '“Estudiar mañana a las 18 #iLerna 1h” y listo.' },
+  { titulo: 'Captura en lenguaje natural', texto: '“Gimnasio mañana a las 18 #Salud 1h” y listo.' },
   { titulo: 'Mi día, reorganizado en un toque', texto: 'Si algo se retrasa, lo pendiente se recoloca solo.' },
   { titulo: 'Funciona sin conexión', texto: 'Tus cambios se guardan y se sincronizan al volver internet.' },
 ];
