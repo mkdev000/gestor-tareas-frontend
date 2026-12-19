@@ -108,7 +108,7 @@ function TarjetaHorario({ avisar }: { avisar: (aviso: DatosAviso) => void }) {
   );
 
   return (
-    <CajaAjustes titulo="Tu horario" subtitulo="Mi día, «Reorganizar» y «¿Te cabe lo de hoy?» usan estas horas." className="lg:col-span-2">
+    <CajaAjustes titulo="Tu horario" subtitulo="Mi día, «Reorganizar» y «¿Te cabe lo de hoy?» usan estas horas." subtituloEnMovil className="lg:col-span-2">
       {/* La regla: touch-none para que, al arrastrar con el dedo, no se mueva la página */}
       <div
         ref={regla}

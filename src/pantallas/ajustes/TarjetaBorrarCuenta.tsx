@@ -1,6 +1,7 @@
 // pantallas/ajustes/TarjetaBorrarCuenta.tsx
 // «Borrar mi cuenta» (Fase 10, paso 10.4.5), la zona de peligro de Ajustes, igual que en el prototipo:
 // caja rosa con borde de rayitas (a propósito distinta de las demás, para que se note que es delicado).
+// En el móvil (paso 10.5): texto corto y el botón a todo el ancho, como en el prototipo móvil.
 //  1. «Borrar mi cuenta…» abre el formulario.
 //  2. Escribes BORRAR y, si tu cuenta tiene contraseña, tu contraseña. Hasta entonces el botón rojo está apagado.
 //  3. POST /api/auth/borrar-cuenta (paso 10.2.5): el servidor lo vuelve a comprobar todo y borra TODO lo tuyo para siempre.
@@ -60,11 +61,13 @@ function TarjetaBorrarCuenta() {
   };
 
   return (
-    <section className="flex flex-col gap-1.5 rounded-2xl border border-dashed border-[#f3c9c0] bg-[#fff8f7] p-[22px] lg:col-span-2">
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="min-w-[220px] grow">
-          <h2 className="text-[17px] font-extrabold text-[#b42318]">Borrar mi cuenta</h2>
-          <p className="mt-1 text-[13px] leading-normal text-[#5b6b7c]">
+    <section className="flex flex-col gap-2 rounded-[20px] border border-dashed border-[#f3c9c0] bg-[#fff8f7] p-4 lg:col-span-2 lg:gap-1.5 lg:rounded-2xl lg:p-[22px]">
+      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-4">
+        <div className="lg:min-w-[220px] lg:grow">
+          <h2 className="text-[15px] font-extrabold text-[#b42318] lg:text-[17px]">Borrar mi cuenta</h2>
+          {/* En el móvil, el texto corto del prototipo móvil */}
+          <p className="mt-1 text-[12px] leading-normal text-[#5b6b7c] lg:hidden">Para siempre, con todas tus tareas, categorías e historial.</p>
+          <p className="mt-1 hidden text-[13px] leading-normal text-[#5b6b7c] lg:block">
             Se borran tu cuenta, tus tareas, tus categorías y tu historial, para siempre. Antes puedes descargar tus datos en «Copia de seguridad y datos».
           </p>
         </div>
@@ -72,7 +75,7 @@ function TarjetaBorrarCuenta() {
           <button
             type="button"
             onClick={() => setAbierto(true)}
-            className="h-10 cursor-pointer rounded-[10px] border border-[#f3c9c0] bg-white px-4 font-jakarta text-[14px] font-extrabold text-[#b42318] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b42318]"
+            className="h-11 w-full cursor-pointer rounded-xl border border-[#f3c9c0] bg-white px-4 font-jakarta text-[14px] font-extrabold text-[#b42318] lg:h-10 lg:w-auto lg:rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b42318]"
           >
             Borrar mi cuenta…
           </button>
