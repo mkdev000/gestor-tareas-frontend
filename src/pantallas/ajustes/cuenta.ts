@@ -32,3 +32,8 @@ export function errorContrasena(actual: string, nueva: string, repite: string, n
   if (nueva !== repite) return 'Las dos contraseñas nuevas no coinciden.';
   return '';
 }
+
+// La fila de Mi ritmo en Ajustes del móvil (paso 10.5): «Racha de 12 días · 3 tachadas hoy»
+export function textoRitmoMovil(racha: number, hoy: number) {
+  return `Racha de ${racha} ${racha === 1 ? 'día' : 'días'} · ${hoy} ${hoy === 1 ? 'tachada' : 'tachadas'} hoy`;
+}

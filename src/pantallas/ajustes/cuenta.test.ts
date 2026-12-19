@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abiertasSeguras, errorContrasena, inicialDe, limpiarNombreCuenta, textoSesiones } from './cuenta';
+import { abiertasSeguras, errorContrasena, inicialDe, limpiarNombreCuenta, textoRitmoMovil, textoSesiones } from './cuenta';
 
 describe('Cuenta y seguridad', () => {
   it('el nombre se guarda sin espacios a los lados y con 100 letras como mucho', () => {
@@ -32,5 +32,11 @@ describe('Cuenta y seguridad', () => {
     expect(errorContrasena('Igual#2026', 'Igual#2026', 'Igual#2026', true)).toBe('La nueva tiene que ser distinta de la actual.');
     expect(errorContrasena('Vieja#2025', 'Nueva#2026', 'Nueva#2027', true)).toBe('Las dos contraseñas nuevas no coinciden.');
     expect(errorContrasena('Vieja#2025', 'Nueva#2026', 'Nueva#2026', true)).toBe('');
+  });
+
+  it('la fila de Mi ritmo del móvil va en singular o en plural', () => {
+    expect(textoRitmoMovil(12, 3)).toBe('Racha de 12 días · 3 tachadas hoy');
+    expect(textoRitmoMovil(1, 1)).toBe('Racha de 1 día · 1 tachada hoy');
+    expect(textoRitmoMovil(0, 0)).toBe('Racha de 0 días · 0 tachadas hoy');
   });
 });
