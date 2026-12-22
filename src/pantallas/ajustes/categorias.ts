@@ -1,5 +1,6 @@
 // pantallas/ajustes/categorias.ts
 // Las cuentas de «Tus categorías» de Ajustes (Fase 10, paso 10.4.3), separadas del dibujo para poder probarlas solas.
+// Paso 10.5 (idea A, «la cajita de etiquetas»): qué pastillas se ven y cuántas quedan en «+N más».
 import type { CategoriaDeLista, Tarea } from '../useTareas';
 import { normalizar } from '../tareas/frase';
 
@@ -29,3 +30,16 @@ export const avisoBorrar = (nombre: string, n: number) =>
   n
     ? `¿Borrar #${nombre}? ${n === 1 ? 'Su tarea no se borra: se queda' : `Sus ${n} tareas no se borran: se quedan`} sin categoría.`
     : `¿Borrar #${nombre}? No tiene tareas.`;
+
+// Las pastillas (paso 10.5): de más a menos usadas (a igual número, por nombre). Si hay más de «limite», solo se ven las
+// primeras y el resto queda en «+N más», salvo que pidas verlas todas. La que estás cambiando se ve siempre.
+export function pastillasVisibles(categorias: CategoriaDeLista[], tareas: Tarea[], limite: number, todas: boolean, abiertaId: number | null = null) {
+  const ordenadas = categorias
+    .map((c) => ({ categoria: c, n: tareasDe(tareas, c.id) }))
+    .sort((a, b) => b.n - a.n || a.categoria.nombre.localeCompare(b.categoria.nombre, 'es'));
+  if (todas || ordenadas.length <= limite) return { visibles: ordenadas, escondidas: 0, hayMas: ordenadas.length > limite };
+  const visibles = ordenadas.slice(0, limite);
+  const abierta = ordenadas.find((p) => p.categoria.id === abiertaId);
+  if (abierta && !visibles.includes(abierta)) visibles.push(abierta);
+  return { visibles, escondidas: ordenadas.length - limite, hayMas: true };
+}
