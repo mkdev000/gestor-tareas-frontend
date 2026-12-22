@@ -1,7 +1,9 @@
 // pantallas/ajustes/TarjetaCategorias.tsx
 // La tarjeta «Tus categorías» de Ajustes (Fase 10, paso 10.4.3), igual que en el prototipo:
-//  - una fila por categoría: su color, «#Nombre», cuántas tareas tiene y el botón «Cambiar»
-//  - al pulsar «Cambiar» se abre debajo: el nombre, los 6 colores, Guardar / Cancelar y «Borrar» (con un «¿Seguro?»)
+//  - paso 10.5 (idea A, «la cajita de etiquetas»): cada categoría es una pastilla de su color con «#Nombre» y cuántas
+//    tareas tiene, de más a menos usadas. Si hay muchas (más de 8 en la web, 6 en el móvil), el resto queda en «+N más»
+//  - al tocar una pastilla se marca con un aro y debajo se abre UN bocadillo: el nombre, los 6 colores,
+//    Guardar / Cancelar y «Borrar» (con un «¿Seguro?»). Al tocarla otra vez, se cierra
 //  - borrar una categoría NO borra sus tareas: solo se quedan sin esa categoría
 // Habla con el servidor: PATCH /api/categorias/:id (nombre y/o color) y DELETE /api/categorias/:id.
 // Después, useTareas vuelve a pedir tus tareas y toca el «timbre» para que la barra lateral se entere.
@@ -10,7 +12,8 @@ import type { DatosAviso } from '../../componentes/base/AvisoFlotante';
 import { pedirConSesion } from '../../utils/sesion';
 import { useTareas } from '../useTareas';
 import CajaAjustes from './CajaAjustes';
-import { MAX_NOMBRE, PALETA, avisoBorrar, colorSeguro, limpiarNombre, nombreRepetido, tareasDe, textoTareas } from './categorias';
+import { useEsWeb } from '../../utils/useEsWeb';
+import { MAX_NOMBRE, PALETA, avisoBorrar, colorSeguro, limpiarNombre, nombreRepetido, pastillasVisibles, tareasDe, textoTareas } from './categorias';
 
 interface Edicion {
   id: number;
@@ -36,6 +39,8 @@ function TarjetaCategorias({ avisar }: { avisar: (aviso: DatosAviso) => void }) 
   const { tareas, categorias, cargadas, alCambiar } = useTareas();
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [enviando, setEnviando] = useState(false); // evita el doble clic mientras se guarda o se borra
+  const [todas, setTodas] = useState(false); // «+N más» pulsado: se ven todas las pastillas
+  const limite = useEsWeb() ? 8 : 6;
 
   const abrir = (id: number) => {
     if (edicion?.id === id) return setEdicion(null);
@@ -92,85 +97,112 @@ function TarjetaCategorias({ avisar }: { avisar: (aviso: DatosAviso) => void }) 
     }
   };
 
+  const pastillas = pastillasVisibles(categorias, tareas, limite, todas, edicion?.id ?? null);
+  const abiertaCat = edicion ? (categorias.find((c) => c.id === edicion.id) ?? null) : null;
+
   return (
-    <CajaAjustes titulo="Tus categorías" subtitulo="Cambia su nombre o su color, o bórrala.">
+    <CajaAjustes titulo="Tus categorías" subtitulo="Toca una para cambiarla">
       {cargadas && categorias.length === 0 && (
         <p className="text-[13px] text-[#5b6b7c]">Aún no tienes categorías. Se crean solas al escribir «#Algo» en una tarea.</p>
       )}
-      {categorias.map((c) => {
-        const abierta = edicion?.id === c.id;
-        const n = tareasDe(tareas, c.id);
-        return (
-          <div key={c.id} className="flex flex-col gap-2.5 border-b border-[#eef2f6] pb-2.5">
-            <div className="flex items-center gap-2.5">
-              <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ background: colorSeguro(c.color) }} />
-              {/* El nombre lo escribiste tú: React lo pone como texto, nunca como código */}
-              <span className="min-w-0 grow truncate text-[15px] font-bold">#{c.nombre}</span>
-              <span className="text-xs whitespace-nowrap text-[#5b6b7c]">{textoTareas(n)}</span>
-              <button type="button" className={boton} aria-expanded={abierta} onClick={() => abrir(c.id)}>
-                {abierta ? 'Cerrar' : 'Cambiar'}
+      {categorias.length > 0 && (
+        <div className="flex flex-wrap gap-[7px]">
+          {pastillas.visibles.map(({ categoria: c, n }) => {
+            const abierta = edicion?.id === c.id;
+            const color = colorSeguro(c.color);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-expanded={abierta}
+                aria-label={`#${c.nombre}, ${textoTareas(n)}. Toca para cambiarla`}
+                onClick={() => abrir(c.id)}
+                className="inline-flex h-[30px] max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-[11px] font-jakarta text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tachit-acento-fuerte"
+                style={{
+                  color,
+                  background: `color-mix(in srgb, ${color} 8%, #ffffff)`,
+                  borderColor: `color-mix(in srgb, ${color} 30%, #ffffff)`,
+                  boxShadow: abierta ? `0 0 0 2px #ffffff, 0 0 0 4px ${color}` : undefined,
+                }}
+              >
+                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
+                {/* El nombre lo escribiste tú: React lo pone como texto, nunca como código */}
+                <span className="truncate">#{c.nombre}</span>
+                <span aria-hidden="true" className="font-semibold opacity-70">
+                  {n}
+                </span>
+              </button>
+            );
+          })}
+          {pastillas.hayMas && (
+            <button
+              type="button"
+              onClick={() => setTodas(!todas)}
+              className="h-[30px] cursor-pointer rounded-full border border-dashed border-[#c9d3df] bg-white px-3 font-jakarta text-[13px] font-bold text-[#5b6b7c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tachit-acento-fuerte"
+            >
+              {todas ? 'Ver menos' : `+${pastillas.escondidas} más`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* El bocadillo de la que estás cambiando */}
+      {edicion && abiertaCat && (
+        <div className="flex flex-col gap-2.5 rounded-[14px] border border-[#e3e8ef] bg-white p-3 shadow-[0_10px_24px_rgba(15,31,46,0.10)]">
+          <input
+            type="text"
+            value={edicion.nombre}
+            maxLength={MAX_NOMBRE + 1} // +1 por si escribes la «#» delante
+            onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })}
+            onKeyDown={(e) => e.key === 'Enter' && guardar()}
+            aria-label="Nombre de la categoría"
+            className="h-[42px] w-full rounded-[10px] border border-[#cfd8e3] bg-white px-3 font-jakarta text-sm text-[#0f1f2e] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tachit-acento-fuerte"
+          />
+          <div role="group" aria-label="Color" className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-[#5b6b7c]">Color</span>
+            {PALETA.map((color, i) => (
+              <button
+                key={color}
+                type="button"
+                aria-pressed={edicion.color === color}
+                aria-label={`Color ${i + 1}`}
+                onClick={() => setEdicion({ ...edicion, color })}
+                className="h-[26px] w-[26px] cursor-pointer rounded-full border-2 border-white p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tachit-acento-fuerte"
+                style={{ background: color, boxShadow: edicion.color === color ? '0 0 0 2px #0f1f2e' : '0 0 0 1px #cfd8e3' }}
+              />
+            ))}
+          </div>
+
+          {edicion.confirmando ? (
+            <div className="flex flex-col gap-2">
+              <p role="alert" className="text-[13px] leading-normal text-[#33475b]">
+                {avisoBorrar(abiertaCat.nombre, tareasDe(tareas, abiertaCat.id))}
+              </p>
+              <div className="flex gap-2">
+                <button type="button" className={rojo} disabled={enviando} onClick={borrar}>
+                  Sí, borrarla
+                </button>
+                <button type="button" className={boton} onClick={() => setEdicion({ ...edicion, confirmando: false })}>
+                  No
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={lleno} disabled={enviando} onClick={guardar}>
+                Guardar
+              </button>
+              <button type="button" className={boton} onClick={() => setEdicion(null)}>
+                Cancelar
+              </button>
+              <span className="grow" />
+              <button type="button" className={rojo} onClick={() => setEdicion({ ...edicion, confirmando: true })}>
+                Borrar
               </button>
             </div>
-
-            {abierta && edicion && (
-              <div className="flex flex-col gap-2.5 rounded-xl border border-[#e3e8ef] bg-[#f7f9fc] p-3">
-                <input
-                  type="text"
-                  value={edicion.nombre}
-                  maxLength={MAX_NOMBRE + 1} // +1 por si escribes la «#» delante
-                  onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })}
-                  onKeyDown={(e) => e.key === 'Enter' && guardar()}
-                  aria-label="Nombre de la categoría"
-                  className="h-[42px] w-full rounded-[10px] border border-[#cfd8e3] bg-white px-3 font-jakarta text-sm text-[#0f1f2e] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tachit-acento-fuerte"
-                />
-                <div role="group" aria-label="Color" className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[#5b6b7c]">Color</span>
-                  {PALETA.map((color, i) => (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-pressed={edicion.color === color}
-                      aria-label={`Color ${i + 1}`}
-                      onClick={() => setEdicion({ ...edicion, color })}
-                      className="h-[26px] w-[26px] cursor-pointer rounded-full border-2 border-white p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tachit-acento-fuerte"
-                      style={{ background: color, boxShadow: edicion.color === color ? '0 0 0 2px #0f1f2e' : '0 0 0 1px #cfd8e3' }}
-                    />
-                  ))}
-                </div>
-
-                {edicion.confirmando ? (
-                  <div className="flex flex-col gap-2">
-                    <p role="alert" className="text-[13px] leading-normal text-[#33475b]">
-                      {avisoBorrar(c.nombre, n)}
-                    </p>
-                    <div className="flex gap-2">
-                      <button type="button" className={rojo} disabled={enviando} onClick={borrar}>
-                        Sí, borrarla
-                      </button>
-                      <button type="button" className={boton} onClick={() => setEdicion({ ...edicion, confirmando: false })}>
-                        No
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className={lleno} disabled={enviando} onClick={guardar}>
-                      Guardar
-                    </button>
-                    <button type="button" className={boton} onClick={() => setEdicion(null)}>
-                      Cancelar
-                    </button>
-                    <span className="grow" />
-                    <button type="button" className={rojo} onClick={() => setEdicion({ ...edicion, confirmando: true })}>
-                      Borrar
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
+          )}
+        </div>
+      )}
     </CajaAjustes>
   );
 }
