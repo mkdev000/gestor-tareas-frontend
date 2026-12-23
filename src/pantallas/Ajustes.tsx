@@ -4,6 +4,8 @@
 //  - Tema (paso 4.2) y Tu horario ocupan todo el ancho
 //  - Mi ritmo (paso 10.4.2), Tus categorías (paso 10.4.3), Cuenta y seguridad (paso 10.4.4)
 //  - Copia de seguridad y datos, y Borrar mi cuenta (paso 10.4.5, esta última a todo el ancho)
+//  - Preguntas frecuentes (paso 10.6): en la web, a todo el ancho y en 2 columnas, justo antes de Borrar mi cuenta.
+//    En el móvil no salen aquí: están en Menú → Ayuda, como en el prototipo móvil.
 // La sesión y tus ajustes ya los pide el marco (marco/RutaProtegida.tsx y marco/MarcoApp.tsx).
 // El título "Ajustes" lo pone el marco (cabecera en la web, título grande en el móvil).
 import { useCallback, useState } from 'react';
@@ -16,6 +18,8 @@ import TarjetaCuenta from './ajustes/TarjetaCuenta';
 import TarjetaDatos from './ajustes/TarjetaDatos';
 import TarjetaBorrarCuenta from './ajustes/TarjetaBorrarCuenta';
 import CabeceraAjustesMovil from './ajustes/CabeceraAjustesMovil';
+import CajaAjustes from './ajustes/CajaAjustes';
+import ListaPreguntas from './ajustes/ListaPreguntas';
 import { useEsWeb } from '../utils/useEsWeb';
 
 function Ajustes() {
@@ -51,6 +55,9 @@ function Ajustes() {
       <TarjetaCategorias avisar={setAviso} />
       <TarjetaCuenta avisar={setAviso} />
       <TarjetaDatos avisar={setAviso} />
+      <CajaAjustes titulo="Preguntas frecuentes" subtitulo="Lo que más se pregunta, en corto." className="lg:col-span-2">
+        <ListaPreguntas columnas={2} />
+      </CajaAjustes>
       <TarjetaBorrarCuenta />
       {avisoFlotante}
     </div>
